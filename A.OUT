@@ -1,0 +1,448 @@
+  1: t_org
+    prog_adr= 160
+  2: t_var
+    type= typ_array, [1..10] de typ_int
+  3: t_var
+    type= typ_int
+  4: t_proc
+    type= typ_proc, adr= 4, org= 6, fin= 67
+  5: t_var
+    type= typ_int
+  6: t_kword
+    inst= t_write, fin= 9
+  7: t_cnt
+    adr(TAB_CONST)= 3
+  8: t_fin
+    
+  9: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 10: t_cnt
+    adr(TAB_CONST)= 4
+ 11: t_oper
+    operateur= 2ptegal (t_binaire)
+ 12: t_fin
+    
+ 13: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+ 14: t_cnt
+    adr(TAB_CONST)= 5
+ 15: t_oper
+    operateur= moins (t_unaire)
+ 16: t_oper
+    operateur= 2ptegal (t_binaire)
+ 17: t_fin
+    
+ 18: t_kword
+    inst= t_while, ffaire= 56
+ 19: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 20: t_cnt
+    adr(TAB_CONST)= 6
+ 21: t_oper
+    operateur= infeg (t_binaire)
+ 22: t_fin
+    
+ 23: t_kword
+    inst= t_write, fin= 28
+ 24: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 25: t_fin
+    
+ 26: t_cnt
+    adr(TAB_CONST)= 7
+ 27: t_fin
+    
+ 28: t_kword
+    inst= t_read, fin= 33
+ 29: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+ 30: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 31: t_fin
+    
+ 32: t_fin
+    
+ 33: t_kword
+    inst= t_if, else= 50, fsi= 50
+ 34: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+ 35: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 36: t_fin
+    
+ 37: t_cnt
+    adr(TAB_CONST)= 8
+ 38: t_oper
+    operateur= egal (t_binaire)
+ 39: t_fin
+    
+ 40: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+ 41: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 42: t_cnt
+    adr(TAB_CONST)= 9
+ 43: t_oper
+    operateur= moins (t_binaire)
+ 44: t_oper
+    operateur= 2ptegal (t_binaire)
+ 45: t_fin
+    
+ 46: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 47: t_cnt
+    adr(TAB_CONST)= 10
+ 48: t_oper
+    operateur= 2ptegal (t_binaire)
+ 49: t_fin
+    
+ 50: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 51: t_ident
+    adr(DECL_IDENT)= 5
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 52: t_cnt
+    adr(TAB_CONST)= 11
+ 53: t_oper
+    operateur= plus (t_binaire)
+ 54: t_oper
+    operateur= 2ptegal (t_binaire)
+ 55: t_fin
+    
+ 56: t_kword
+    inst= t_if, else= 66, fsi= 66
+ 57: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+ 58: t_cnt
+    adr(TAB_CONST)= 12
+ 59: t_oper
+    operateur= moins (t_unaire)
+ 60: t_oper
+    operateur= egal (t_binaire)
+ 61: t_fin
+    
+ 62: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+ 63: t_cnt
+    adr(TAB_CONST)= 13
+ 64: t_oper
+    operateur= 2ptegal (t_binaire)
+ 65: t_fin
+    
+ 66: t_ret
+    
+ 67: t_proc
+    type= typ_proc, adr= 67, org= 71, fin= 133
+ 68: t_var
+    type= typ_int
+ 69: t_var
+    type= typ_int
+ 70: t_var
+    type= typ_int
+ 71: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 72: t_cnt
+    adr(TAB_CONST)= 14
+ 73: t_oper
+    operateur= 2ptegal (t_binaire)
+ 74: t_fin
+    
+ 75: t_kword
+    inst= t_while, ffaire= 132
+ 76: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 77: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+ 78: t_oper
+    operateur= inf (t_binaire)
+ 79: t_fin
+    
+ 80: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+ 81: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 82: t_cnt
+    adr(TAB_CONST)= 15
+ 83: t_oper
+    operateur= plus (t_binaire)
+ 84: t_oper
+    operateur= 2ptegal (t_binaire)
+ 85: t_fin
+    
+ 86: t_kword
+    inst= t_while, ffaire= 126
+ 87: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+ 88: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+ 89: t_oper
+    operateur= infeg (t_binaire)
+ 90: t_fin
+    
+ 91: t_kword
+    inst= t_if, else= 120, fsi= 120
+ 92: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+ 93: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+ 94: t_fin
+    
+ 95: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+ 96: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+ 97: t_fin
+    
+ 98: t_oper
+    operateur= sup (t_binaire)
+ 99: t_fin
+    
+100: t_ident
+    adr(DECL_IDENT)= 8
+    type= typ_int 
+    ASM_INFO = 1 , 4
+101: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+102: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+103: t_fin
+    
+104: t_oper
+    operateur= 2ptegal (t_binaire)
+105: t_fin
+    
+106: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+107: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+108: t_fin
+    
+109: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+110: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+111: t_fin
+    
+112: t_oper
+    operateur= 2ptegal (t_binaire)
+113: t_fin
+    
+114: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+115: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+116: t_fin
+    
+117: t_ident
+    adr(DECL_IDENT)= 8
+    type= typ_int 
+    ASM_INFO = 1 , 4
+118: t_oper
+    operateur= 2ptegal (t_binaire)
+119: t_fin
+    
+120: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+121: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 2
+122: t_cnt
+    adr(TAB_CONST)= 16
+123: t_oper
+    operateur= plus (t_binaire)
+124: t_oper
+    operateur= 2ptegal (t_binaire)
+125: t_fin
+    
+126: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+127: t_ident
+    adr(DECL_IDENT)= 6
+    type= typ_int 
+    ASM_INFO = 1 , 0
+128: t_cnt
+    adr(TAB_CONST)= 17
+129: t_oper
+    operateur= plus (t_binaire)
+130: t_oper
+    operateur= 2ptegal (t_binaire)
+131: t_fin
+    
+132: t_ret
+    
+133: t_proc
+    type= typ_proc, adr= 133, org= 135, fin= 160
+134: t_var
+    type= typ_int
+135: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 0
+136: t_cnt
+    adr(TAB_CONST)= 18
+137: t_oper
+    operateur= 2ptegal (t_binaire)
+138: t_fin
+    
+139: t_kword
+    inst= t_while, ffaire= 159
+140: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 0
+141: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+142: t_oper
+    operateur= infeg (t_binaire)
+143: t_fin
+    
+144: t_kword
+    inst= t_write, fin= 153
+145: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 0
+146: t_fin
+    
+147: t_cnt
+    adr(TAB_CONST)= 19
+148: t_fin
+    
+149: t_ident
+    adr(DECL_IDENT)= 2
+    type= typ_array [1..10] de typ_int
+    ASM_INFO = 0 , 0
+150: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 0
+151: t_fin
+    
+152: t_fin
+    
+153: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 0
+154: t_ident
+    adr(DECL_IDENT)= 7
+    type= typ_int 
+    ASM_INFO = 1 , 0
+155: t_cnt
+    adr(TAB_CONST)= 20
+156: t_oper
+    operateur= plus (t_binaire)
+157: t_oper
+    operateur= 2ptegal (t_binaire)
+158: t_fin
+    
+159: t_ret
+    
+160: t_call
+    adr(TAB_EXEC)= 4
+161: t_kword
+    inst= t_write, fin= 168
+162: t_cnt
+    adr(TAB_CONST)= 21
+163: t_fin
+    
+164: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+165: t_fin
+    
+166: t_cnt
+    adr(TAB_CONST)= 22
+167: t_fin
+    
+168: t_kword
+    inst= t_if, else= 175, fsi= 175
+169: t_ident
+    adr(DECL_IDENT)= 3
+    type= typ_int 
+    ASM_INFO = 0 , 20
+170: t_cnt
+    adr(TAB_CONST)= 23
+171: t_oper
+    operateur= sup (t_binaire)
+172: t_fin
+    
+173: t_call
+    adr(TAB_EXEC)= 67
+174: t_call
+    adr(TAB_EXEC)= 133

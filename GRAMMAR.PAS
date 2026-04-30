@@ -1,0 +1,54 @@
+program kiki;
+const
+  bu=#27'-'#1;
+  eu=#27'-'#0;
+begin
+  writeln('    '#27'G'#27'W'#1,bu,'Grammaire impl‚ment‚e:',eu,#27'W'#0#27'F');
+  writeln;writeln;
+  writeln('      <axiome> ::= <entprog> <blocd> <bloce> ',bu,'.',eu,'');writeln;
+  writeln('      <entprog> ::= ',bu,'program',eu,' ',bu,'ident',eu,' ',bu,';',eu,'');writeln;
+  writeln('      <blocd> ::= <dvar> <suite2>');writeln;
+  writeln('      <dvar> ::= & | ',bu,'var',eu,' <declvar> <suite11>');writeln;
+  writeln('      <suite11> ::= ',bu,';',eu,' <next20>');writeln;
+  writeln('      <next20> ::= & | <declvar> <suite11>');writeln;
+  writeln('      <suite2> ::= & | <declproc> <suite2>');writeln;
+  writeln('      <declvar> ::= ',bu,'ident',eu,' <suite3> ',bu,':',eu,' <type>');writeln;
+  writeln('      <suite3> ::= & | ',bu,',',eu,' ',bu,'ident',eu,' <suite3>');writeln;
+  writeln('      <type> ::= <typdef> | <typtab>');writeln;
+  writeln('      <typtab> ::= ',bu,'array',eu,' ',bu,'[',eu,' <index> ',bu,']',eu,' ',bu,'of',eu,' <typdef>');writeln;
+  writeln('      <typdef> ::= ',bu,'index',eu,' | ',bu,'char',eu,' | ',bu,'boolean',eu,' | ',bu,'byte',eu,'');writeln;
+  writeln('      <index> ::= ',bu,'entier',eu,' ',bu,'..',eu,' ',bu,'entier',eu,'');writeln;
+  writeln('      <declproc> ::= ',bu,'procedure',eu,' ',bu,'ident',eu,' ',bu,';',eu,' <blocd> <bloce> ',bu,';',eu,'');writeln;
+  writeln('      <bloce> ::= ',bu,'begin',eu,' <inst> <suite1> ',bu,'end',eu,'');writeln;
+  writeln('      <suite1> ::= & | ',bu,';',eu,' <inst> <suite1>');writeln;
+  writeln('      <inst> ::= <instsimple> | <inststruc>');writeln;
+  writeln('      <instsimple> ::= ',bu,'ident',eu,' <next1> | <lecture> | <ecriture>');writeln;
+  writeln('      <next1> ::= & | <next2> ',bu,':=',eu,' <expression>');writeln;
+  writeln('      <variable> ::= ',bu,'ident',eu,' <next2>');writeln;
+  writeln('      <next2> ::= & | ',bu,'[',eu,' <expression> ',bu,']',eu,'');writeln;
+  writeln('      <expression> ::= <expsimple> <next3>');writeln;
+  writeln('      <next3> ::= & | <oprel> <expsimple>');writeln;
+  writeln('      <expsimple> ::= <signe> <terme> <suite4>');writeln;
+  writeln('      <suite4> ::= & | <opad> <terme> <suite4>');writeln;
+  writeln('      <signe> ::= & | ',bu,'+',eu,' | ',bu,'-',eu,'');writeln;
+  writeln('      <opad> ::= ',bu,'+',eu,' | ',bu,'-',eu,' | ',bu,'or',eu,'');writeln;
+  writeln('      <terme> ::= <facteur> <suite5>');writeln;
+  writeln('      <opmult> ::= ',bu,'*',eu,' | ',bu,'div',eu,' | ',bu,'and',eu,'');writeln;
+  write('      <facteur> ::= ',bu,'ident',eu,' <next2> | ',bu,'(',eu,' <expression> ',bu,')',eu);
+  writeln(' | ',bu,'not',eu,' <facteur> | <cte>');writeln;
+  writeln('      <cte> ::= ',bu,'entier',eu,' | ',bu,'chaine',eu,' | ',bu,'cote',eu,'');writeln;
+  write('      <oprel> ::= ',bu,'=',eu,' | ',bu,'<>',eu,' | ',bu,'<=',eu,' | ',bu,'>=',eu);
+  writeln(' | ',bu,'<',eu,' | ',bu,'>',eu,'');
+  writeln;
+  writeln('      <lecture> ::= ',bu,'read',eu,' ',bu,'(',eu,' <variable> <suite7> ',bu,')',eu,'');writeln;
+  writeln('      <suite7> ::= & | ',bu,',',eu,' <variable> <suite7>');writeln;
+  writeln('      <ecriture> ::= ',bu,'write',eu,' ',bu,'(',eu,' <expression> <suite6> ',bu,')',eu,'');writeln;
+  writeln('      <suite6> ::= & | ',bu,',',eu,' <expression> <suite6>');writeln;
+  writeln('      <inststruc> ::= <ifinst> | <whileinst> | <bloce>');writeln;
+  writeln('      <ifinst> ::= ',bu,'if',eu,' <expression> ',bu,'then',eu,' <inst> <next4>');writeln;
+  writeln('      <next4> ::= & | ',bu,'else',eu,' <inst>');writeln;
+  writeln('      <whileinst> ::= ',bu,'while',eu,' <expression> ',bu,'do',eu,' <instb>');writeln;
+  writeln('      <instb> ::= <inst> <next5>');writeln;
+  writeln('      <next5> ::= & | ',bu,';',eu,' <instb>');writeln;
+end.
+

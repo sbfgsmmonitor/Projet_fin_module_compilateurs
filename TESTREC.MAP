@@ -1,0 +1,12 @@
+
+ Start  Stop   Length Name               Class
+
+ 00000H 00000H 00000H _TEXT              CODE
+ 00000H 003FFH 00400H CODE               CODE
+ 00400H 00400H 00000H _DATA              DATA
+ 00400H 00400H 00000H PILE               PILE
+ 00400H 023FFH 02000H STACK              STACK
+ 02400H 0A6D7H 082D8H DONNEES            DONNEES
+
+Program entry point at 0000:039A
+

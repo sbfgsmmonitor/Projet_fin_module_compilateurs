@@ -1,0 +1,562 @@
+procedure xshow_inst(var f:text;i:integer);
+const
+  lib_typ:array[all_typ] of string[10]=(
+          'byte','int','char','bool','array','proc','prog','x');
+  lib_exec:array[typ_exec] of string[10]=(
+           'org','oper','var','ident','cnt','fin','proc','kword','call','ret');
+  lib_oper:array[typ_oper] of string[10]=(
+           'unaire','binaire');
+  lib_kword:array[typ_kword] of string[10]=(
+            'if','while','read','write');
+begin
+  writeln(f,i:3,': t_',lib_exec[tab_exec[i].typ]);
+  write(f,'    ');
+  with tab_exec[i] do
+    case typ of
+      t_org:write(f,'prog_adr= ',proc_adr);
+      t_oper:write(f,'operateur= ',debug_synt[odat],
+                   ' (t_',lib_oper[otdat],')');
+      t_var,t_proc:
+        with vdat do
+        begin
+          write(f,'type= typ_',lib_typ[typ],' ');
+          case typ of
+            typ_array:write(f,'[',fst,'..',lst,'] de typ_',lib_typ[arr_typ]);
+            typ_proc:write(f,'adr= ',proc_adr,', org= ',proc_org,
+                           ', fin= ',proc_fin);
+          end;
+        end;
+      t_ident:write(f,'adr(DECL_IDENT)= ',idat);
+      t_cnt:write(f,'adr(TAB_CONST)= ',cdat);
+      t_kword:
+        with kdat do
+        begin
+          write(f,'inst= t_',lib_kword[ktyp],', ');
+          case ktyp of
+            t_if:write(f,'else= ',adr_else,', fsi= ',adr_finsi);
+            t_while:write(f,'ffaire= ',adr_ffaire);
+            t_read,t_write:write(f,'fin= ',fin_opt);
+          end;
+        end;
+      t_call:write(f,'adr(TAB_EXEC)= ',proc_adr);
+    end;
+  writeln(f);
+end;
+
+procedure debug_exec;
+var
+  i:integer;
+  f:text;
+begin
+  assign(f,'a.out');
+  rewrite(f);
+  writeln('***Listing du code interpretable dans fichier ''A.OUT''');
+  for i:=1 to ptr_e do
+    xshow_inst(f,i);
+  close(f);
+end;
+
+function eval_ofs(i:integer):integer;
+var
+  j:integer;f:boolean;
+begin
+  j:=ptr_f;
+  f:=true;
+  while f and (j>0) do
+  begin
+    with tab_ofs[j] do
+      if (i>=fst_var) and (i<=lst_var) then
+          begin
+            i:=i+val_ofs;
+            f:=false;
+          end;
+    dec(j);
+  end;
+  eval_ofs:=i;
+end;
+
+procedure eval_exp;
+var
+  sav_c,sav_var,x:integer;
+  s:string;
+begin
+  sav_c:=ptr_c;
+  while tab_exec[c_inst].typ<>t_fin do
+  begin
+    while not(tab_exec[c_inst].typ in [t_oper,t_fin]) do
+    begin
+      inc(ptr_c);
+      case tab_exec[c_inst].typ of
+        t_cnt:
+        begin
+          if tab_const[tab_exec[c_inst].cdat].typ=centier then
+              tab_const[ptr_c]:=tab_const[tab_exec[c_inst].cdat]
+            else
+              begin
+                tab_const[ptr_c].typ:=cchaine;
+                new(tab_const[ptr_c].cnt_ptr);
+                tab_const[ptr_c].cnt_ptr^:=
+                          tab_const[tab_exec[c_inst].cdat].cnt_ptr^;
+              end;
+          inc(c_inst);
+        end;
+        t_ident:
+          case decl_ident[eval_ofs(tab_exec[c_inst].idat)].typ of
+            typ_int,typ_byte,typ_bool:
+            begin
+              tab_const[ptr_c].typ:=centier;
+              tab_const[ptr_c].cnt_val:=
+                 decl_ident[eval_ofs(tab_exec[c_inst].idat)].val_ident;
+              inc(c_inst);
+            end;
+            typ_char:
+            begin
+              tab_const[ptr_c].typ:=cchaine;
+              new(tab_const[ptr_c].cnt_ptr);
+              tab_const[ptr_c].cnt_ptr^:=
+                 decl_ident[eval_ofs(tab_exec[c_inst].idat)].val_char;
+              inc(c_inst);
+            end;
+            typ_array:
+            begin
+              sav_var:=eval_ofs(tab_exec[c_inst].idat);
+              inc(c_inst);
+              eval_exp;
+              x:=tab_const[ptr_c+1].cnt_val;
+              if (x<decl_ident[sav_var].fst) or
+                 (x>decl_ident[sav_var].lst) then
+                  proc_err(-100)
+                else
+                  with decl_ident[sav_var] do
+                    case arr_typ of
+                      typ_int,typ_byte,typ_bool:
+                      begin
+                        tab_const[ptr_c].typ:=centier;
+                        tab_const[ptr_c].cnt_val:=
+                           tab_array[arr_adr+x-fst].val_ident;
+                      end;
+                      typ_char:
+                      begin
+                        tab_const[ptr_c].typ:=cchaine;
+                        new(tab_const[ptr_c].cnt_ptr);
+                        tab_const[ptr_c].cnt_ptr^:=
+                           tab_array[arr_adr+x-fst].val_char;
+                      end;
+                    end;
+            end;
+          end;
+      end;
+    end;
+    while tab_exec[c_inst].typ=t_oper do
+    begin
+      with tab_exec[c_inst] do
+      begin
+        case otdat of
+          t_unaire:
+            case odat of
+              cmoins:tab_const[ptr_c].cnt_val:=-tab_const[ptr_c].cnt_val;
+              cnot:
+                if tab_const[ptr_c].cnt_val=1 then
+                    tab_const[ptr_c].cnt_val:=0
+                  else
+                    tab_const[ptr_c].cnt_val:=1;
+            end;
+          t_binaire:
+          begin
+            case odat of
+              c2ptegal:tab_const[ptr_c-1]:=tab_const[ptr_c];
+              cplus:
+                if tab_const[ptr_c].typ=centier then
+                    tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c].cnt_val+
+                                                tab_const[ptr_c-1].cnt_val
+                  else
+                    begin
+                      tab_const[ptr_c-1].cnt_ptr^:=tab_const[ptr_c-1].cnt_ptr^+
+                                                   tab_const[ptr_c].cnt_ptr^;
+                      dispose(tab_const[ptr_c].cnt_ptr);
+                    end;
+              cmoins:tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c-1].cnt_val-
+                                                 tab_const[ptr_c].cnt_val;
+              cmul,cand:tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c-1].cnt_val*
+                                                    tab_const[ptr_c].cnt_val;
+              cdiv:
+              begin
+                if tab_const[ptr_c].cnt_val=0 then
+                    proc_err(-102)
+                  else
+                    tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c-1].cnt_val div
+                                                tab_const[ptr_c].cnt_val;
+              end;
+              cor:
+                if (tab_const[ptr_c].cnt_val=1) or
+                   (tab_const[ptr_c-1].cnt_val=1) then
+                    tab_const[ptr_c-1].cnt_val:=1
+                  else
+                    tab_const[ptr_c-1].cnt_val:=0;
+              else
+                if tab_const[ptr_c].typ=centier then
+                    case odat of
+                      cegal:
+                        if tab_const[ptr_c-1].cnt_val=
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      cdiff:
+                        if tab_const[ptr_c-1].cnt_val<>
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      cinfeg:
+                        if tab_const[ptr_c-1].cnt_val<=
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      csupeg:
+                        if tab_const[ptr_c-1].cnt_val>=
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      cinf:
+                        if tab_const[ptr_c-1].cnt_val<
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      csup:
+                        if tab_const[ptr_c-1].cnt_val>
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                    end
+                  else
+                    begin
+                      s:=tab_const[ptr_c-1].cnt_ptr^;
+                      dispose(tab_const[ptr_c-1].cnt_ptr);
+                      tab_const[ptr_c-1].typ:=centier;
+                      case odat of
+                        cegal:
+                          if s=tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                        cdiff:
+                          if s<>tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        cinfeg:
+                          if s<=tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        csupeg:
+                          if s>=tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        cinf:
+                          if s<tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        csup:
+                          if s>tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                      end;
+                      dispose(tab_const[ptr_c].cnt_ptr);
+                    end;
+            end;
+            dec(ptr_c);
+          end;
+        end;
+      end;
+      inc(c_inst);
+    end;
+  end;
+  inc(c_inst);
+  ptr_c:=sav_c;
+end;
+
+procedure mov_to(i:integer);
+var
+  i1:integer;
+begin
+  i:=eval_ofs(i);
+  case decl_ident[i].typ of
+    typ_int,typ_byte,typ_bool:
+    begin
+      decl_ident[i].val_ident:=tab_const[ptr_c+1].cnt_val;
+      inc(c_inst);
+    end;
+    typ_char:
+    begin
+      if tab_const[ptr_c+1].cnt_ptr^='' then
+          proc_err(-101)
+        else
+          begin
+            decl_ident[i].val_char:=tab_const[ptr_c+1].cnt_ptr^[1];
+            dispose(tab_const[ptr_c+1].cnt_ptr);
+          end;
+      inc(c_inst);
+    end;
+    typ_array:
+      begin
+        inc(ptr_c);
+        inc(c_inst);
+        eval_exp;
+        i1:=tab_const[ptr_c+1].cnt_val;
+        if (i1<decl_ident[i].fst) or
+           (i1>decl_ident[i].lst) then
+            proc_err(-104)
+          else
+            with decl_ident[i] do
+              case arr_typ of
+                typ_int,typ_byte,typ_bool:
+                  tab_array[arr_adr+i1-fst].val_ident:=
+                      tab_const[ptr_c].cnt_val;
+                typ_char:
+                begin
+                  if tab_const[ptr_c].cnt_ptr^='' then
+                      proc_err(-101)
+                    else
+                      tab_array[arr_adr+i1-fst].val_char:=
+                                tab_const[ptr_c].cnt_ptr^[1];
+                  dispose(tab_const[ptr_c].cnt_ptr);
+                end;
+              end;
+        dec(ptr_c);
+      end;
+  end;
+end;
+
+procedure exec_data(a,b,f1,l1:integer);
+begin
+  if ptr_f>0 then
+      with tab_ofs[ptr_f] do
+      begin
+        val_ofs:=c_ident+1-f1;
+        fst_var:=f1;
+        lst_var:=l1;
+      end;
+  while a<b do
+  begin
+    inc(c_ident);
+    case tab_exec[a].typ of
+      t_proc:
+      begin
+        decl_ident[c_ident]:=tab_exec[a].vdat;
+        a:=tab_exec[a].vdat.proc_fin;
+      end;
+      t_var:
+      begin
+        decl_ident[c_ident]:=tab_exec[a].vdat;
+        if decl_ident[c_ident].typ=typ_array then
+            with decl_ident[c_ident] do
+              if a_ident+lst-fst+1>max_a then
+                  proc_err(-95)
+                else
+                  begin
+                    arr_adr:=a_ident+1;
+                    a_ident:=a_ident+lst-fst+1;
+                  end;
+        inc(a);
+      end;
+    end;
+  end;
+end;
+
+procedure exec_proc;forward;
+
+procedure exec_inst;forward;
+
+procedure exec_while;
+var
+  sav_e,x:integer;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  eval_exp;
+  x:=tab_const[ptr_c+1].cnt_val;
+  while x=1 do
+  begin
+    while c_inst<tab_exec[sav_e].kdat.adr_ffaire do
+      exec_inst;
+    c_inst:=sav_e+1;
+    eval_exp;
+    x:=tab_const[ptr_c+1].cnt_val;
+  end;
+  c_inst:=tab_exec[sav_e].kdat.adr_ffaire;
+end;
+
+procedure exec_if;
+var
+  sav_e,x:integer;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  eval_exp;
+  x:=tab_const[ptr_c+1].cnt_val;
+  if x=1 then
+      begin
+        while c_inst<tab_exec[sav_e].kdat.adr_else do
+          exec_inst;
+        c_inst:=tab_exec[sav_e].kdat.adr_finsi;
+      end
+    else
+      begin
+        c_inst:=tab_exec[sav_e].kdat.adr_else;
+        while c_inst<tab_exec[sav_e].kdat.adr_finsi do
+          exec_inst;
+      end;
+end;
+
+procedure exec_write;
+var
+  sav_e:integer;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  while c_inst<tab_exec[sav_e].kdat.fin_opt do
+  begin
+    eval_exp;
+    case tab_const[ptr_c+1].typ of
+      centier:write(tab_const[ptr_c+1].cnt_val);
+      cchaine:
+      begin
+        write(tab_const[ptr_c+1].cnt_ptr^);
+        dispose(tab_const[ptr_c+1].cnt_ptr);
+      end;
+    end;
+  end;
+  writeln; {entorse a PASCAL}
+end;
+
+procedure exec_read;
+const
+  msg_inc='[saisie incompatible avec type de donn‚e (Try Again)]';
+var
+  sav_e,i,x,r:integer;
+  c:char;
+  t:all_typ;
+  s:string;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  while c_inst<tab_exec[sav_e].kdat.fin_opt do
+  begin
+    write('? ');
+    x:=tab_exec[c_inst].idat;
+    r:=eval_ofs(x);
+    if decl_ident[r].typ=typ_array then
+        t:=decl_ident[r].arr_typ
+      else
+        t:=decl_ident[r].typ;
+    case t of
+      typ_int:
+      begin
+        r:=1;
+        readln(s);
+        if s<>'' then
+            val(s,i,r);
+        while r>0 do
+        begin
+          writeln(msg_inc);
+          readln(s);
+          if s<>'' then
+              val(s,i,r);
+        end;
+        tab_const[ptr_c+1].cnt_val:=i;
+        mov_to(x);
+      end;
+      typ_char:
+      begin
+        readln(s);
+        while s='' do
+        begin
+          writeln(msg_inc);
+          readln(s);
+        end;
+        c:=s[1];
+        new(tab_const[ptr_c+1].cnt_ptr);
+        tab_const[ptr_c+1].cnt_ptr^:=c;
+        mov_to(x);
+      end;
+{      else show_inst(c_inst);   }
+    end;
+    inc(c_inst);
+  end;
+  {entorse a PASCAL}
+end;
+
+procedure exec_affect;
+var
+  sav_var,sav_e,sav_e1:integer;
+begin
+  sav_var:=tab_exec[c_inst].idat;
+  sav_e:=c_inst;
+  eval_exp;
+  sav_e1:=c_inst;
+  c_inst:=sav_e;
+  mov_to(sav_var);
+  c_inst:=sav_e1;
+end;
+
+procedure exec_inst;
+begin
+  case tab_exec[c_inst].typ of
+    t_call:exec_proc;
+    t_kword:
+      case tab_exec[c_inst].kdat.ktyp of
+        t_while:exec_while;
+        t_if:exec_if;
+        t_read:exec_read;
+        t_write:exec_write;
+      end;
+    t_ret:inc(c_inst);
+    t_ident:exec_affect;
+  end;
+end;
+
+procedure exec_proc;
+var
+  sav_a,sav_e,sav_i,x,y:integer;
+begin
+  inc(ptr_f);
+  sav_a:=a_ident;
+  sav_e:=c_inst;
+  sav_i:=c_ident;
+  c_inst:=tab_exec[sav_e].proc_adr;
+  y:=c_inst;
+  x:=tab_exec[y].vdat.proc_org;
+  with tab_exec[y].vdat do
+    exec_data(c_inst+1,x,fst_var,lst_var);
+  c_inst:=x;
+  x:=tab_exec[y].vdat.proc_fin;
+  while c_inst<x do
+    exec_inst;
+  a_ident:=sav_a;
+  c_inst:=sav_e;
+  c_ident:=sav_i;
+  inc(c_inst);
+  dec(ptr_f);
+end;
+
+procedure exec_prog;
+begin
+  ptr_f:=0;
+  a_ident:=0;
+  c_ident:=1;
+  c_inst:=1;
+  exec_data(2,tab_exec[1].prog_adr,0,0);
+  c_inst:=tab_exec[1].prog_adr;
+  while c_inst<=ptr_e do
+    exec_inst;
+end;
+

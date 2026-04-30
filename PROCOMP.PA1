@@ -1,0 +1,108 @@
+procedure is_pause_in_view;
+begin
+  inc(jtree);
+  if jtree>20 then
+      begin
+        jtree:=1;
+        write('TAPER ''CR'' POUR CONTINUER ... ');
+        readln;
+      end;
+end;
+
+procedure view_item(var vftree:tftree);
+var
+  i:byte;
+begin
+  if lecran then
+      is_pause_in_view;
+  for i:=1 to vftree.nniv-1 do
+    if tab_tree[i] then
+         write(list_tree,'|  ')
+       else
+         write(list_tree,'   ');
+  if vftree.nlib[1]='*' then
+      writeln(list_tree,'[',copy(vftree.nlib,2,length(vftree.nlib)-1),']')
+    else
+      writeln(list_tree,'<',vftree.nlib,'>');
+end;
+
+procedure read_item(r:integer;var vftree:tftree);
+begin
+  seek(ftree,r-1);
+  read(ftree,vftree);
+end;
+
+procedure view_tree(r:integer);
+var
+  vftree:tftree;
+  i,s,n:integer;
+begin
+  read_item(r,vftree);
+  n:=vftree.nniv+1;
+  view_item(vftree);
+  if r>1 then
+      begin
+      {recherche le 1er fils "s" (s'il existe)}
+        s:=0;
+        i:=r-1;
+        read_item(i,vftree);
+        while (i>0) and (vftree.nniv>=n) do
+        begin
+          if vftree.nniv=n then
+              s:=i;
+          dec(i);
+          if i>0 then
+              read_item(i,vftree);
+        end;
+      {affiche la descendance}
+        tab_tree[n]:=true;
+        if s>0 then
+            begin
+              i:=s;
+              while i<r do
+              begin
+                read_item(i,vftree);
+                if vftree.nniv=n then
+                    begin
+                      if i=r-1 then
+                          tab_tree[n]:=false;
+                      view_tree(i);
+                    end;
+                inc(i);
+              end;
+            end;
+      end;
+end;
+
+procedure init_view_tree;
+var
+  s:string;
+begin
+  writeln('**********************************');
+  writeln('Liste de l''arbre de d‚rivation...');
+  write('Sortie sur (<CR>: Ecran, "?": Imprimante) [.LST] : ');
+  readln(s);
+  if s='' then
+      begin
+        lecran:=true;
+        assign(list_tree,'con');
+        rewrite(list_tree);
+      end
+    else
+      begin
+        lecran:=false;
+        if s[1]='?' then
+            s:='prn'
+          else
+            if pos('.',s)=0 then
+                s:=s+'.lst';
+        assign(list_tree,s);
+        rewrite(list_tree);
+      end;
+  jtree:=0;
+  tab_tree[1]:=false;
+  view_tree(nftree);
+  close(list_tree);
+  writeln('Fin du listing de l''arbre...');
+end;
+

@@ -1,0 +1,1709 @@
+procedure xshow_inst(var f:text;i:integer);
+const
+  lib_typ:array[all_typ] of string[10]=(
+          'byte','int','char','bool','array','proc','prog','x');
+  lib_exec:array[typ_exec] of string[10]=(
+           'org','oper','var','ident','cnt','fin','proc','kword','call','ret');
+  lib_oper:array[typ_oper] of string[10]=(
+           'unaire','binaire');
+  lib_kword:array[typ_kword] of string[10]=(
+            'if','while','read','write');
+begin
+  writeln(f,i:3,': t_',lib_exec[tab_exec[i].typ]);
+  write(f,'    ');
+  with tab_exec[i] do
+    case typ of
+      t_org:write(f,'prog_adr= ',proc_adr);
+      t_oper:write(f,'operateur= ',debug_synt[odat],
+                   ' (t_',lib_oper[otdat],')');
+      t_var,t_proc:
+        with vdat do
+        begin
+          write(f,'type= typ_',lib_typ[typ]);
+          case typ of
+            typ_array:write(f,', [',fst,'..',lst,'] de typ_',lib_typ[arr_typ]);
+            typ_proc:write(f,', adr= ',proc_adr,', org= ',proc_org,
+                           ', fin= ',proc_fin);
+          end;
+        end;
+      t_ident:
+      begin
+        writeln(f,'adr(DECL_IDENT)= ',idat);
+        with ddat do
+        begin
+          write(f,'    type= typ_',lib_typ[typ],' ');
+          case typ of
+            typ_array:write(f,'[',fst,'..',lst,'] de typ_',lib_typ[arr_typ]);
+            typ_proc:write(f,'adr= ',proc_adr,', org= ',proc_org,
+                           ', fin= ',proc_fin);
+          end;
+          writeln(f);
+          write(f,'    ASM_INFO = ',ainf.pniv,' , ',ainf.vofs);
+        end;
+      end;
+      t_cnt:write(f,'adr(TAB_CONST)= ',cdat);
+      t_kword:
+        with kdat do
+        begin
+          write(f,'inst= t_',lib_kword[ktyp],', ');
+          case ktyp of
+            t_if:write(f,'else= ',adr_else,', fsi= ',adr_finsi);
+            t_while:write(f,'ffaire= ',adr_ffaire);
+            t_read,t_write:write(f,'fin= ',fin_opt);
+          end;
+        end;
+      t_call:write(f,'adr(TAB_EXEC)= ',proc_adr);
+    end;
+  writeln(f);
+end;
+
+procedure asm_anim;
+var
+  x,y:byte;
+begin
+  x:=wherex;
+  y:=wherey;
+  inc(asm_count);
+  write(asm_count,'      ');
+  gotoxy(x,y);
+end;
+
+procedure genere_asm(sfile:string);
+var
+  f:text;
+  ip,c_wh,c_if,c_proc:integer;
+
+  procedure gen_inst;forward;
+
+  procedure gen_exp;
+  var
+    s_i:integer;
+  begin
+    while tab_exec[ip].typ<>t_fin do
+    begin
+      while tab_exec[ip].typ in [t_ident,t_cnt] do
+      begin
+(**)    asm_anim;
+        with tab_exec[ip] do
+          case typ of
+            t_cnt:
+              case tab_const[cdat].typ of
+                centier:
+                begin
+                  writeln(f,'    mov ax,C',cdat);
+                  writeln(f,'    push ax');
+                end;
+                cchaine:
+                begin
+                  writeln(f,'    mov ax,offset C',cdat);
+                  writeln(f,'    push ax');
+                end;
+              end;
+            t_ident:
+              with ddat do
+              case typ of
+                typ_array:
+                begin
+                  s_i:=ip;
+                  inc(ip);
+                  gen_exp;
+                  dec(ip);
+                  with tab_exec[s_i].ddat do
+                  begin
+                    writeln(f,'    mov cx,',ainf.pniv);
+                    writeln(f,'    mov dx,',ainf.vofs);
+                    writeln(f,'    call eval_ofs');
+                    writeln(f,'    pop ax');
+                    writeln(f,'    cmp ax,',fst);
+                    writeln(f,'    jnl stb',ip);
+                    writeln(f,'etb',ip,':');
+                    writeln(f,'    mov dx,offset err_tab');
+                    writeln(f,'    call proc_err');
+                    writeln(f,'stb',ip,':');
+                    writeln(f,'    cmp ax,',lst);
+                    writeln(f,'    jg etb',ip);
+                    writeln(f,'    sub ax,',fst);
+                    case arr_typ of
+                      typ_int:
+                      begin
+                        writeln(f,'    shl ax,1');
+                        writeln(f,'    add bx,ax');
+                        writeln(f,'    mov cx,word ptr [bx]');
+                        writeln(f,'    push cx');
+                      end;
+                      typ_bool,typ_byte:
+                      begin
+                        writeln(f,'    xor cx,cx');
+                        writeln(f,'    add bx,ax');
+                        writeln(f,'    mov cl,byte ptr [bx]');
+                        writeln(f,'    push cx');
+                      end;
+                      typ_char:
+                      begin
+                        writeln(f,'    mov dx,top_var');
+                        writeln(f,'    mov si,dx');
+                        writeln(f,'    push dx');
+                        writeln(f,'    mov cl,1');
+                        writeln(f,'    mov byte ptr [si],cl');
+                        writeln(f,'    inc dx');
+                        writeln(f,'    mov si,dx');
+                        writeln(f,'    mov top_var,dx');
+                        writeln(f,'    add bx,ax');
+                        writeln(f,'    mov cl,byte ptr [bx]');
+                        writeln(f,'    mov byte ptr [si],cl');
+                        writeln(f,'    inc top_var');
+                      end;
+                    end;
+                  end;
+                end;
+                else
+                  begin
+                    writeln(f,'    mov cx,',ainf.pniv);
+                    writeln(f,'    mov dx,',ainf.vofs);
+                    writeln(f,'    call eval_ofs');
+                    case typ of
+                      typ_int:
+                      begin
+                        writeln(f,'    mov ax,word ptr [bx]');
+                        writeln(f,'    push ax');
+                      end;
+                      typ_byte,typ_bool:
+                      begin
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'    mov al,byte ptr [bx]');
+                        writeln(f,'    push ax');
+                      end;
+                      typ_char:
+                      begin
+                        writeln(f,'    mov ax,top_var');
+                        writeln(f,'    push ax');
+                        writeln(f,'    mov si,ax');
+                        writeln(f,'    mov byte ptr [si],1');
+                        writeln(f,'    inc ax');
+                        writeln(f,'    inc si');
+                        writeln(f,'    mov top_var,ax');
+                        writeln(f,'    mov cl,byte ptr [bx]');
+                        writeln(f,'    mov byte ptr [si],cl');
+                        writeln(f,'    inc top_var');
+                      end;
+                    end;
+                  end;
+              end;
+          end;
+        inc(ip);
+      end;
+      while tab_exec[ip].typ=t_oper do
+      begin
+(**)    asm_anim;
+        with tab_exec[ip] do
+          if odat=c2ptegal then
+              begin
+                writeln(f,'    pop ax');
+                writeln(f,'    pop bx');
+                writeln(f,'    push ax');
+              end
+            else
+            case ovdat of
+              typ_bool:
+                case otdat of
+                  t_unaire: {NOT}
+                  begin
+                    writeln(f,'    pop ax');
+                    writeln(f,'    cmp ax,1');
+                    writeln(f,'    jz not',ip);
+                    writeln(f,'    mov ax,1');
+                    writeln(f,'    jmp yes',ip);
+                    writeln(f,'not',ip,':');
+                    writeln(f,'    xor ax,ax');
+                    writeln(f,'yes',ip,':');
+                    writeln(f,'    push ax');
+                  end;
+                  t_binaire:
+                  begin
+                    writeln(f,'    pop bx');
+                    writeln(f,'    pop ax');
+                    case odat of
+                      cor:
+                      begin
+                        writeln(f,'    add ax,bx');
+                        writeln(f,'    or ax,ax');
+                        writeln(f,'    jz or',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'or',ip,':');
+                      end;
+                      cand:
+                      begin
+                        writeln(f,'    add ax,bx');
+                        writeln(f,'    cmp ax,2');
+                        writeln(f,'    jz and',ip);
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'    jmp bnd',ip);
+                        writeln(f,'and',ip,':');
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'bnd',ip,':');
+                      end;
+                    end;
+                    writeln(f,'    push ax');
+                  end;
+                end;
+              typ_int,typ_byte:
+                case otdat of
+                  t_unaire:
+                  begin
+                    writeln(f,'    pop bx');
+                    case odat of
+                      cmoins:
+                      begin
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'    sub ax,bx');
+                      end;
+                    end;
+                    writeln(f,'    push ax');
+                  end;
+                  t_binaire:
+                  begin
+                    writeln(f,'    pop bx');
+                    writeln(f,'    pop ax');
+                    case odat of
+                      cplus:writeln(f,'    add ax,bx');
+                      cmoins:writeln(f,'    sub ax,bx');
+                      cmul:writeln(f,'    mul bx');
+                      cdiv:
+                      begin
+                        writeln(f,'    xor dx,dx');
+                        writeln(f,'    or bx,bx');
+                        writeln(f,'    jnz dok',ip);
+                        writeln(f,'    mov dx,offset err_div');
+                        writeln(f,'    call proc_err');
+                        writeln(f,'dok',ip,':');
+                        writeln(f,'    div bx');
+                      end;
+                      cdiff:
+                      begin
+                        writeln(f,'    cmp ax,bx');
+                        writeln(f,'    jz dif',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'    jmp egl',ip);
+                        writeln(f,'dif',ip,':');
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'egl',ip,':');
+                      end;
+                      cegal:
+                      begin
+                        writeln(f,'    cmp ax,bx');
+                        writeln(f,'    jnz dif',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'    jmp egl',ip);
+                        writeln(f,'dif',ip,':');
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'egl',ip,':');
+                      end;
+                      csup:
+                      begin
+                        writeln(f,'    cmp ax,bx');
+                        writeln(f,'    jng dif',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'    jmp egl',ip);
+                        writeln(f,'dif',ip,':');
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'egl',ip,':');
+                      end;
+                      cinf:
+                      begin
+                        writeln(f,'    cmp ax,bx');
+                        writeln(f,'    jnl dif',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'    jmp egl',ip);
+                        writeln(f,'dif',ip,':');
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'egl',ip,':');
+                      end;
+                      csupeg:
+                      begin
+                        writeln(f,'    cmp ax,bx');
+                        writeln(f,'    jl dif',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'    jmp egl',ip);
+                        writeln(f,'dif',ip,':');
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'egl',ip,':');
+                      end;
+                      cinfeg:
+                      begin
+                        writeln(f,'    cmp ax,bx');
+                        writeln(f,'    jg dif',ip);
+                        writeln(f,'    mov ax,1');
+                        writeln(f,'    jmp egl',ip);
+                        writeln(f,'dif',ip,':');
+                        writeln(f,'    xor ax,ax');
+                        writeln(f,'egl',ip,':');
+                      end;
+                    end;
+                    writeln(f,'    push ax');
+                  end;
+                end;
+              typ_char:
+              begin
+                writeln(f,'    pop bx');
+                writeln(f,'    pop ax');
+                case odat of
+                  cplus:writeln(f,'    call str_conc');
+                  cegal:writeln(f,'    call str_egal');
+                  cdiff:writeln(f,'    call str_diff');
+                  csup:writeln(f,'    call str_sup');
+                  cinf:writeln(f,'    call str_inf');
+                  csupeg:writeln(f,'    call str_supeg');
+                  cinfeg:writeln(f,'    call str_infeg');
+                end;
+                writeln(f,'    push ax');
+              end;
+            end;
+        inc(ip);
+      end;
+    end;
+    inc(ip);
+  end;
+
+  procedure gen_lib_str;
+  begin
+    writeln(f,'str_conc proc near');
+    writeln(f,'    mov dx,top_var');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    add cl,byte ptr [bx]');
+    writeln(f,'    push bx');
+    writeln(f,'    mov bx,dx');
+    writeln(f,'    mov byte ptr [bx],cl');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    inc dx');
+    writeln(f,'    inc ax');
+    writeln(f,'cbn0:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz ccn0');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov bl,byte ptr [si]');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov byte ptr [si],bl');
+    writeln(f,'    inc dx');
+    writeln(f,'    inc ax');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp cbn0');
+    writeln(f,'ccn0:');
+    writeln(f,'    pop ax');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    inc ax');
+    writeln(f,'cdn0:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz cen0');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov bl,byte ptr [si]');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov byte ptr [si],bl');
+    writeln(f,'    inc dx');
+    writeln(f,'    inc ax');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp cdn0');
+    writeln(f,'cen0:');
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    mov top_var,dx');
+    writeln(f,'    ret');
+    writeln(f,'str_conc endp');
+    writeln(f,'str_egal proc near');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    mov ch,byte ptr [bx]');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'egl1:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz egf1');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz egf1');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov dl,byte ptr [si]');
+    writeln(f,'    cmp dl,byte ptr [bx]');
+    writeln(f,'    jne egy1');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'    dec cl');
+    writeln(f,'    dec ch');
+    writeln(f,'    jmp egl1');
+    writeln(f,'egf1:');
+    writeln(f,'    cmp cl,ch');
+    writeln(f,'    jz egx1');
+    writeln(f,'egy1:');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    jmp fgl1');
+    writeln(f,'egx1:');
+    writeln(f,'    mov ax,1');
+    writeln(f,'fgl1:');
+    writeln(f,'    ret');
+    writeln(f,'str_egal endp');
+    writeln(f,'str_diff proc near');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    mov ch,byte ptr [bx]');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'egl2:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz egf2');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz egf2');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov dl,byte ptr [si]');
+    writeln(f,'    cmp dl,byte ptr [bx]');
+    writeln(f,'    jne egy2');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'    dec cl');
+    writeln(f,'    dec ch');
+    writeln(f,'    jmp egl2');
+    writeln(f,'egf2:');
+    writeln(f,'    cmp cl,ch');
+    writeln(f,'    jz egx2');
+    writeln(f,'egy2:');
+    writeln(f,'    mov ax,1');
+    writeln(f,'    jmp fgl2');
+    writeln(f,'egx2:');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'fgl2:');
+    writeln(f,'    ret');
+    writeln(f,'str_diff endp');
+    writeln(f,'str_sup proc near');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    mov ch,byte ptr [bx]');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'egl3:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz egf3');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz egf3');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov dl,byte ptr [si]');
+    writeln(f,'    cmp dl,byte ptr [bx]');
+    writeln(f,'    jne egy3');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'    dec cl');
+    writeln(f,'    dec ch');
+    writeln(f,'    jmp egl3');
+    writeln(f,'egf3:');
+    writeln(f,'    cmp cl,ch');
+    writeln(f,'egy3:');
+    writeln(f,'    jg egx3');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    jmp fgl3');
+    writeln(f,'egx3:');
+    writeln(f,'    mov ax,1');
+    writeln(f,'fgl3:');
+    writeln(f,'    ret');
+    writeln(f,'str_sup endp');
+    writeln(f,'str_inf proc near');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    mov ch,byte ptr [bx]');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'egl4:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz egf4');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz egf4');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov dl,byte ptr [si]');
+    writeln(f,'    cmp dl,byte ptr [bx]');
+    writeln(f,'    jne egy4');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'    dec cl');
+    writeln(f,'    dec ch');
+    writeln(f,'    jmp egl4');
+    writeln(f,'egf4:');
+    writeln(f,'    cmp cl,ch');
+    writeln(f,'egy4:');
+    writeln(f,'    jl egx4');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    jmp fgl4');
+    writeln(f,'egx4:');
+    writeln(f,'    mov ax,1');
+    writeln(f,'fgl4:');
+    writeln(f,'    ret');
+    writeln(f,'str_inf endp');
+    writeln(f,'str_supeg proc near');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    mov ch,byte ptr [bx]');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'egl5:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz egf5');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz egf5');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov dl,byte ptr [si]');
+    writeln(f,'    cmp dl,byte ptr [bx]');
+    writeln(f,'    jne egy5');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'    dec cl');
+    writeln(f,'    dec ch');
+    writeln(f,'    jmp egl5');
+    writeln(f,'egf5:');
+    writeln(f,'    cmp cl,ch');
+    writeln(f,'egy5:');
+    writeln(f,'    jge egx5');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    jmp fgl5');
+    writeln(f,'egx5:');
+    writeln(f,'    mov ax,1');
+    writeln(f,'fgl5:');
+    writeln(f,'    ret');
+    writeln(f,'str_supeg endp');
+    writeln(f,'str_infeg proc near');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    mov ch,byte ptr [bx]');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'egl6:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz egf6');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz egf6');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov dl,byte ptr [si]');
+    writeln(f,'    cmp dl,byte ptr [bx]');
+    writeln(f,'    jne egy6');
+    writeln(f,'    inc ax');
+    writeln(f,'    inc bx');
+    writeln(f,'    dec cl');
+    writeln(f,'    dec ch');
+    writeln(f,'    jmp egl6');
+    writeln(f,'egf6:');
+    writeln(f,'    cmp cl,ch');
+    writeln(f,'egy6:');
+    writeln(f,'    jle egx6');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    jmp fgl6');
+    writeln(f,'egx6:');
+    writeln(f,'    mov ax,1');
+    writeln(f,'fgl6:');
+    writeln(f,'    ret');
+    writeln(f,'str_infeg endp');
+  end;
+
+  procedure gen_const;
+  var
+    i,p:integer;
+  begin
+    writeln(f,'.model small');
+    writeln(f,'Pile Segment Para Public ''pile''');
+    writeln(f,'.stack 8192');
+    writeln(f,'Pile Ends');
+    writeln(f,'Donnees Segment Para Public ''donnees''');
+    for i:=1 to ptr_c do
+    begin
+      write(f,'    C',i,'   D');
+      with tab_const[i] do
+        case typ of
+          centier:writeln(f,'W ',cnt_val);
+          cchaine:
+          begin
+            writeln(f,'B ',length(cnt_ptr^));
+            p:=pos('"',cnt_ptr^);
+            while p>0 do
+            begin
+              if p>1 then
+                  writeln(f,'    DB "',copy(cnt_ptr^,1,p-1),'"');
+              writeln(f,'    DB ',ord('"'));
+              if p=length(cnt_ptr^) then
+                  cnt_ptr^:=''
+                else
+                  cnt_ptr^:=copy(cnt_ptr^,p+1,length(cnt_ptr^)-p);
+              p:=pos('"',cnt_ptr^);
+            end;
+            writeln(f,'    DB "',cnt_ptr^,'"');
+          end;
+        end;
+    end;
+    writeln(f,'    ptr_f     DW ?');
+    writeln(f,'    call_tab  DB 512 dup (?) ;; 128*4');
+    writeln(f,'    top_var   DW ?');
+    writeln(f,'    var_area  DB 32767 dup (?)');
+    writeln(f,'    cr_lf     DB 2,0Dh,0Ah');
+    writeln(f,'    read_pr   DB 2,"? "');
+    writeln(f,'    err_msg0  DB "Erreur … l''execution : $"');
+    writeln(f,'    err_div   DB "102 (Division par z‚ro)",13,10,"$"');
+    writeln(f,'    err_stk   DB "103 (Pile satur‚e)",13,10,"$"');
+    writeln(f,'    err_tab   DB "100 (Indice hors limite)",13,10,"$"');
+    writeln(f,'    err_msg1  DB "[Execution is Interrupted]",13,10,"$"');
+    writeln(f,'Donnees Ends');
+    writeln(f,'Code Segment Para Public ''code''');
+    writeln(f,'    assume cs:code,ds:donnees,ss:pile');
+    writeln(f,'eval_ofs proc near');
+    writeln(f,'    mov ax,ptr_f');
+    writeln(f,'    shl ax,1');
+    writeln(f,'    shl ax,1');
+    writeln(f,'    add ax,offset call_tab');
+    writeln(f,'cherche_ofs:');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    cmp cx,word ptr [si]');
+    writeln(f,'    jz trouve_ofs');
+    writeln(f,'    sub ax,4');
+    writeln(f,'    jmp cherche_ofs');
+    writeln(f,'trouve_ofs:');
+    writeln(f,'    add ax,2');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov bx,word ptr [si]');
+    writeln(f,'    add bx,dx');
+    writeln(f,'    ret');
+    writeln(f,'eval_ofs endp');
+    writeln(f,'proc_head proc near');
+    writeln(f,'    inc ptr_f');
+    writeln(f,'    cmp ptr_f,128');
+    writeln(f,'    jnz fph');
+    writeln(f,'    mov dx,offset err_stk');
+    writeln(f,'    call proc_err');
+    writeln(f,'fph:');
+    writeln(f,'    mov ax,ptr_f');
+    writeln(f,'    shl ax,1');
+    writeln(f,'    shl ax,1');
+    writeln(f,'    add ax,offset call_tab');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    mov word ptr [si],dx');
+    writeln(f,'    inc si');
+    writeln(f,'    inc si');
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    mov word ptr [si],ax');
+    writeln(f,'    mov ax,si');
+    writeln(f,'    ret');
+    writeln(f,'proc_head endp');
+    writeln(f,'prog_head proc near');
+    writeln(f,'    mov ptr_f,0');
+    writeln(f,'    mov ax,offset call_tab');
+    writeln(f,'    mov si,ax');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    mov word ptr [si],ax');
+    writeln(f,'    inc si');
+    writeln(f,'    inc si');
+    writeln(f,'    mov ax,offset var_area');
+    writeln(f,'    mov top_var,ax');
+    writeln(f,'    mov word ptr [si],ax');
+    writeln(f,'    ret');
+    writeln(f,'prog_head endp');
+    writeln(f,'num2str proc near');
+    writeln(f,'    mov ax,dx');
+    writeln(f,'    xor cl,cl');
+    writeln(f,'    mov bx,10');
+    writeln(f,'    xor ch,ch');
+    writeln(f,'    test ah,80h');
+    writeln(f,'    jz dn2s');
+    writeln(f,'    inc ch');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    sub ax,dx');
+    writeln(f,'dn2s:');
+    writeln(f,'    or ax,ax');
+    writeln(f,'    jz fn2s');
+    writeln(f,'    xor dx,dx');
+    writeln(f,'    div bx');
+    writeln(f,'    push dx');
+    writeln(f,'    inc cl');
+    writeln(f,'    jmp dn2s');
+    writeln(f,'fn2s:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jnz en2s');
+    writeln(f,'    inc cl');
+    writeln(f,'    xor dx,dx');
+    writeln(f,'    push dx');
+    writeln(f,'en2s:');
+    writeln(f,'    add cl,ch');
+    writeln(f,'    mov dx,top_var');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov byte ptr [si],cl');
+    writeln(f,'    inc si');
+    writeln(f,'    sub cl,ch');
+    writeln(f,'    or ch,ch');
+    writeln(f,'    jz hn2s');
+    writeln(f,'    mov byte ptr [si],"-"');
+    writeln(f,'    inc si');
+    writeln(f,'hn2s:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz gn2s');
+    writeln(f,'    pop bx');
+    writeln(f,'    add bl,30h');
+    writeln(f,'    mov byte ptr [si],bl');
+    writeln(f,'    inc si');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp hn2s');
+    writeln(f,'gn2s:');
+    writeln(f,'    mov bx,si');
+    writeln(f,'    mov dx,top_var');
+    writeln(f,'    mov top_var,bx');
+    writeln(f,'    ret');
+    writeln(f,'num2str endp');
+    writeln(f,'str2num proc near');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    inc si');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'js2n:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz is2n');
+    writeln(f,'    mov ch,byte ptr [si]');
+    writeln(f,'    cmp ch," "');
+    writeln(f,'    jnz ks2n');
+    writeln(f,'    inc si');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp js2n');
+    writeln(f,'ks2n:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz is2n');
+    writeln(f,'    mov ch,byte ptr [si]');
+    writeln(f,'    cmp ch,"+"');
+    writeln(f,'    jnz hs2n');
+    writeln(f,'    inc si');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp is2n');
+    writeln(f,'hs2n:');
+    writeln(f,'    cmp ch,"-"');
+    writeln(f,'    jnz is2n');
+    writeln(f,'    mov dl,1');
+    writeln(f,'    push dx');
+    writeln(f,'    inc si');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp es2n');
+    writeln(f,'is2n:');
+    writeln(f,'    push ax');
+    writeln(f,'es2n:');
+    writeln(f,'    or cl,cl');
+    writeln(f,'    jz fs2n');
+    writeln(f,'    mov ch,byte ptr [si]');
+    writeln(f,'    cmp ch," "');
+    writeln(f,'    jz  gs2n');
+    writeln(f,'    cmp ch,30h');
+    writeln(f,'    jl  fs2n');
+    writeln(f,'    cmp ch,39h');
+    writeln(f,'    jg  fs2n');
+    writeln(f,'    sub ch,30h');
+    writeln(f,'    mov bx,10');
+    writeln(f,'    xor dx,dx');
+    writeln(f,'    mul bx');
+    writeln(f,'    xor dx,dx');
+    writeln(f,'    mov dl,ch');
+    writeln(f,'    add ax,dx');
+    writeln(f,'    inc si');
+    writeln(f,'gs2n:');
+    writeln(f,'    dec cl');
+    writeln(f,'    jmp es2n');
+    writeln(f,'fs2n:');
+    writeln(f,'    pop dx');
+    writeln(f,'    or dl,dl');
+    writeln(f,'    jz ls2n');
+    writeln(f,'    mov dx,ax');
+    writeln(f,'    xor ax,ax');
+    writeln(f,'    sub ax,dx');
+    writeln(f,'ls2n:');
+    writeln(f,'    mov dx,ax');
+    writeln(f,'    ret');
+    writeln(f,'str2num endp');
+    writeln(f,'wrt_str proc near');
+    writeln(f,'    xor cx,cx');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov cl,byte ptr [si]');
+    writeln(f,'    inc dx');
+    writeln(f,'    xor bx,bx');
+    writeln(f,'    mov ah,40h');
+    writeln(f,'    int 21h');
+    writeln(f,'    ret');
+    writeln(f,'wrt_str endp');
+    writeln(f,'wrt_crlf proc near');
+    writeln(f,'    mov dx,offset cr_lf');
+    writeln(f,'    call wrt_str');
+    writeln(f,'    ret');
+    writeln(f,'wrt_crlf endp');
+    writeln(f,'wrt_prompt proc near');
+    writeln(f,'    mov dx,offset read_pr');
+    writeln(f,'    call wrt_str');
+    writeln(f,'    ret');
+    writeln(f,'wrt_prompt endp');
+    writeln(f,'read_str proc near');
+    writeln(f,'    call wrt_prompt');
+    writeln(f,'    mov dx,top_var');
+    writeln(f,'    push dx');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov byte ptr [si],255');
+    writeln(f,'    mov ah,0Ah');
+    writeln(f,'    int 21h');
+    writeln(f,'    pop dx');
+    writeln(f,'    inc dx');
+    writeln(f,'    mov si,dx');
+    writeln(f,'    mov al,byte ptr [si]');
+    writeln(f,'    ret');
+    writeln(f,'read_str endp');
+    writeln(f,'proc_err proc near');
+    writeln(f,'    push dx');
+    writeln(f,'    call wrt_crlf');
+    writeln(f,'    mov dx,offset err_msg0');
+    writeln(f,'    mov ah,09h');
+    writeln(f,'    int 21h');
+    writeln(f,'    pop dx');
+    writeln(f,'    mov ah,09h');
+    writeln(f,'    int 21h');
+    writeln(f,'    mov dx,offset err_msg1');
+    writeln(f,'    mov ah,09h');
+    writeln(f,'    int 21h');
+    writeln(f,'    mov ax,4c01h');
+    writeln(f,'    int 21h');
+    writeln(f,'    ret');
+    writeln(f,'proc_err endp');
+    gen_lib_str;
+  end;
+
+  procedure gen_while;
+  var
+    s_wh,s_f:integer;
+  begin
+    s_f:=tab_exec[ip].kdat.adr_ffaire;
+    s_wh:=ip;
+    inc(ip);
+    writeln(f,'Wh',s_wh,':');
+    gen_exp;
+    writeln(f,'    POP ax');
+    writeln(f,'    OR ax,ax');
+    writeln(f,'    JNZ do',s_wh);
+    writeln(f,'    JMP Ff',s_wh);
+    writeln(f,'do',s_wh,':');
+    while ip<s_f do
+      gen_inst;
+    writeln(f,'    JMP Wh',s_wh);
+    writeln(f,'Ff',s_wh,':');
+  end;
+
+  procedure gen_if;
+  var
+    s_if,s_e,s_f:integer;
+  begin
+    with tab_exec[ip].kdat do
+    begin
+      s_e:=adr_else;
+      s_f:=adr_finsi;
+    end;
+    s_if:=ip;
+    inc(ip);
+    gen_exp;
+    writeln(f,'    POP ax');
+    writeln(f,'    OR ax,ax');
+    writeln(f,'    JNZ th',s_if);
+    writeln(f,'    JMP El',s_if);
+    writeln(f,'th',s_if,':');
+    while ip<s_e do
+      gen_inst;
+    writeln(f,'    JMP Fs',s_if);
+    writeln(f,'El',s_if,':');
+    while ip<s_f do
+      gen_inst;
+    writeln(f,'Fs',s_if,':');
+  end;
+
+  procedure gen_proc;
+  var
+    s_n,s_p,s_f,s_z,s_o:integer;
+  begin
+    s_p:=ip;
+    with tab_exec[s_p].vdat do
+    begin
+      s_f:=proc_fin;
+      s_z:=siz_var;
+      s_n:=ainf.pniv;
+      s_o:=proc_org;
+    end;
+    inc(ip);
+    while ip<s_o do
+    begin
+      if tab_exec[ip].typ=t_proc then
+          gen_proc
+        else
+          inc(ip);
+    end;
+    ip:=s_o;
+    writeln(f,'Pr',s_p,' PROC NEAR');
+    writeln(f,'    mov dx,',s_n);
+    writeln(f,'    call proc_head');
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    push ax');
+    writeln(f,'    add ax,',s_z);
+    writeln(f,'    mov top_var,ax');
+    while ip<s_f do
+      gen_inst;
+    writeln(f,'    pop ax');
+    writeln(f,'    mov top_var,ax');
+    writeln(f,'    dec ptr_f');
+    writeln(f,'    ret');
+    writeln(f,'Pr',s_p,' endp');
+  end;
+
+  procedure gen_prog;
+  begin
+    ip:=tab_exec[1].prog_adr;
+    writeln(f,'MAIN proc far');
+    writeln(f,'    mov ax,donnees');
+    writeln(f,'    mov ds,ax');
+    writeln(f,'    call prog_head');
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    add ax,',dat_size);
+    writeln(f,'    mov top_var,ax');
+    while ip<=ptr_e do
+      gen_inst;
+    writeln(f,'    mov ax,4c00h');
+    writeln(f,'    int 21h');
+    writeln(f,'MAIN endp');
+  end;
+
+  procedure gen_mov(x:integer);
+  begin
+    with tab_exec[x].ddat do
+      case typ of
+        typ_array:
+        begin
+          ip:=x+1;
+          gen_exp;
+          with tab_exec[x].ddat do
+          begin
+            writeln(f,'    mov cx,',ainf.pniv);
+            writeln(f,'    mov dx,',ainf.vofs);
+            writeln(f,'    call eval_ofs');
+            writeln(f,'    pop ax');
+            writeln(f,'    cmp ax,',fst);
+            writeln(f,'    jnl stb',ip);
+            writeln(f,'etb',ip,':');
+            writeln(f,'    mov dx,offset err_tab');
+            writeln(f,'    call proc_err');
+            writeln(f,'stb',ip,':');
+            writeln(f,'    cmp ax,',lst);
+            writeln(f,'    jg etb',ip);
+            writeln(f,'    sub ax,',fst);
+            case arr_typ of
+              typ_int:
+              begin
+                writeln(f,'    pop cx');
+                writeln(f,'    shl ax,1');
+                writeln(f,'    add bx,ax');
+                writeln(f,'    mov word ptr [bx],cx');
+              end;
+              typ_bool,typ_byte:
+              begin
+                writeln(f,'    pop cx');
+                writeln(f,'    add bx,ax');
+                writeln(f,'    mov byte ptr [bx],cl');
+              end;
+              typ_char:
+              begin
+                writeln(f,'    pop cx');
+                writeln(f,'    inc cx');
+                writeln(f,'    mov si,cx');
+                writeln(f,'    mov dl,byte ptr [si]');
+                writeln(f,'    add bx,ax');
+                writeln(f,'    mov byte ptr [bx],dl');
+              end;
+            end;
+          end;
+          inc(ip);
+        end;
+      else
+        begin
+          writeln(f,'    mov cx,',ainf.pniv);
+          writeln(f,'    mov dx,',ainf.vofs);
+          writeln(f,'    call eval_ofs');
+          case typ of
+            typ_int:
+            begin
+              writeln(f,'    pop ax');
+              writeln(f,'    mov word ptr [bx],ax');
+            end;
+            typ_byte,typ_bool:
+            begin
+              writeln(f,'    pop ax');
+              writeln(f,'    mov byte ptr [bx],al');
+            end;
+            typ_char:
+            begin
+              writeln(f,'    pop ax');
+              writeln(f,'    inc ax');
+              writeln(f,'    mov si,ax');
+              writeln(f,'    mov cl,byte ptr [si]');
+              writeln(f,'    mov byte ptr [bx],cl');
+            end;
+          end;
+          inc(ip);
+          inc(ip);
+        end;
+      end;
+  end;
+
+  procedure gen_affect;
+  var
+    s_i,s_i1:integer;
+  begin
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    push ax');
+    s_i:=ip;
+    gen_exp;
+    s_i1:=ip;
+    gen_mov(s_i);
+    ip:=s_i1;
+    writeln(f,'    pop ax');
+    writeln(f,'    mov top_var,ax');
+  end;
+
+  procedure gen_write;
+  var
+    s_i:integer;
+    is_str:boolean;
+  begin
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    push ax');
+    s_i:=tab_exec[ip].kdat.fin_opt;
+    inc(ip);
+    while ip<s_i do
+    begin
+      with Tab_exec[ip] do
+        if typ=t_cnt then
+            is_str:=(tab_const[cdat].typ=cchaine)
+          else
+            if ddat.typ=typ_array then
+                is_str:=(ddat.arr_typ=typ_char)
+              else
+                is_str:=(ddat.typ=typ_char);
+      gen_exp;
+      writeln(f,'    pop dx');
+      if not(is_str) then
+          writeln(f,'    call num2str');
+      writeln(f,'    call wrt_str');
+    end;
+    writeln(f,'    call wrt_crlf');
+    writeln(f,'    pop ax');
+    writeln(f,'    mov top_var,ax');
+  end;
+
+  procedure gen_read;
+  var
+    s_i,x:integer;
+    is_str:boolean;
+  begin
+    writeln(f,'    mov ax,top_var');
+    writeln(f,'    push ax');
+    s_i:=tab_exec[ip].kdat.fin_opt;
+    inc(ip);
+    while ip<s_i do
+    begin
+      x:=ip;
+      with Tab_exec[ip] do
+        if typ=t_cnt then
+            is_str:=(tab_const[cdat].typ=cchaine)
+          else
+            if ddat.typ=typ_array then
+                is_str:=(ddat.arr_typ=typ_char)
+              else
+                is_str:=(ddat.typ=typ_char);
+      writeln(f,'    call read_str');
+      writeln(f,'    or al,al');
+      writeln(f,'    jnz srd',x);
+      writeln(f,'    mov si,dx');
+      writeln(f,'    inc byte ptr [si]');
+      writeln(f,'    inc dx');
+      writeln(f,'    mov si,dx');
+      if is_str then
+          writeln(f,'    mov byte ptr [si]," "')
+        else
+          writeln(f,'    mov byte ptr [si],"0"');
+      writeln(f,'    dec dx');
+      writeln(f,'srd',x,':');
+      if not(is_str) then
+          writeln(f,'    call str2num');
+      writeln(f,'    push dx');
+      gen_mov(x);
+      writeln(f,'    call wrt_crlf');
+    end;
+    writeln(f,'    pop ax');
+    writeln(f,'    mov top_var,ax');
+  end;
+
+  procedure gen_inst;
+  begin
+    asm_anim;
+    case tab_exec[ip].typ of
+      t_ident:gen_affect;
+      t_proc:gen_proc;
+      t_var,t_ret,t_fin:inc(ip);
+      t_kword:
+        case tab_exec[ip].kdat.ktyp of
+          t_if:gen_if;
+          t_while:gen_while;
+          t_read:gen_read;
+          t_write:gen_write;
+        end;
+      t_call:
+      begin
+        writeln(f,'    call Pr',tab_exec[ip].proc_adr);
+        inc(ip);
+      end;
+    end;
+  end;
+
+  procedure init_gen;
+  var
+    x,y:byte;
+  begin
+    assign(f,sfile);
+    rewrite(f);
+    asm_count:=0;
+    x:=wherex;
+    y:=wherey;
+    write('Wait, please...');
+    gen_const;
+    ip:=2;
+    while ip<tab_exec[1].prog_adr do
+      gen_inst;
+    gen_prog;
+    writeln(f,'code ends');
+    writeln(f,'     end MAIN');
+    close(f);
+    gotoxy(x,y);
+    writeln('Generation complete,',
+            ' file is now ready to be assembled and linked...');
+  end;
+
+begin
+  init_gen;
+end;
+
+procedure debug_exec;
+var
+  i:integer;
+  f:text;
+  sfile:string[12];
+begin
+  assign(f,'a.out');
+  rewrite(f);
+  writeln('***Listing du code interpretable dans fichier ''A.OUT''');
+  for i:=1 to ptr_e do
+    xshow_inst(f,i);
+  close(f);
+  sfile:=nfile;
+  i:=pos('.',sfile+'.')-1;
+  sfile:=copy(sfile,1,i)+'.asm';
+  writeln('***Generation du code assembleur dans fichier ''',sfile,'''');
+  genere_asm(sfile);
+end;
+
+function eval_ofs(i:integer):integer;
+var
+  j:integer;f:boolean;
+begin
+  j:=ptr_f;
+  f:=true;
+  while f and (j>0) do
+  begin
+    with tab_ofs[j] do
+      if (i>=fst_var) and (i<=lst_var) then
+          begin
+            i:=i+val_ofs;
+            f:=false;
+          end;
+    dec(j);
+  end;
+  eval_ofs:=i;
+end;
+
+procedure eval_exp;
+var
+  sav_c,sav_var,x:integer;
+  s:string;
+begin
+  sav_c:=ptr_c;
+  while tab_exec[c_inst].typ<>t_fin do
+  begin
+    while not(tab_exec[c_inst].typ in [t_oper,t_fin]) do
+    begin
+      inc(ptr_c);
+      case tab_exec[c_inst].typ of
+        t_cnt:
+        begin
+          if tab_const[tab_exec[c_inst].cdat].typ=centier then
+              tab_const[ptr_c]:=tab_const[tab_exec[c_inst].cdat]
+            else
+              begin
+                tab_const[ptr_c].typ:=cchaine;
+                new(tab_const[ptr_c].cnt_ptr);
+                tab_const[ptr_c].cnt_ptr^:=
+                          tab_const[tab_exec[c_inst].cdat].cnt_ptr^;
+              end;
+          inc(c_inst);
+        end;
+        t_ident:
+          case decl_ident[eval_ofs(tab_exec[c_inst].idat)].typ of
+            typ_int,typ_byte,typ_bool:
+            begin
+              tab_const[ptr_c].typ:=centier;
+              tab_const[ptr_c].cnt_val:=
+                 decl_ident[eval_ofs(tab_exec[c_inst].idat)].val_ident;
+              inc(c_inst);
+            end;
+            typ_char:
+            begin
+              tab_const[ptr_c].typ:=cchaine;
+              new(tab_const[ptr_c].cnt_ptr);
+              tab_const[ptr_c].cnt_ptr^:=
+                 decl_ident[eval_ofs(tab_exec[c_inst].idat)].val_char;
+              inc(c_inst);
+            end;
+            typ_array:
+            begin
+              sav_var:=eval_ofs(tab_exec[c_inst].idat);
+              inc(c_inst);
+              eval_exp;
+              x:=tab_const[ptr_c+1].cnt_val;
+              if (x<decl_ident[sav_var].fst) or
+                 (x>decl_ident[sav_var].lst) then
+                  proc_err(-100)
+                else
+                  with decl_ident[sav_var] do
+                    case arr_typ of
+                      typ_int,typ_byte,typ_bool:
+                      begin
+                        tab_const[ptr_c].typ:=centier;
+                        tab_const[ptr_c].cnt_val:=
+                           tab_array[arr_adr+x-fst].val_ident;
+                      end;
+                      typ_char:
+                      begin
+                        tab_const[ptr_c].typ:=cchaine;
+                        new(tab_const[ptr_c].cnt_ptr);
+                        tab_const[ptr_c].cnt_ptr^:=
+                           tab_array[arr_adr+x-fst].val_char;
+                      end;
+                    end;
+            end;
+          end;
+      end;
+    end;
+    while tab_exec[c_inst].typ=t_oper do
+    begin
+      with tab_exec[c_inst] do
+      begin
+        case otdat of
+          t_unaire:
+            case odat of
+              cmoins:tab_const[ptr_c].cnt_val:=-tab_const[ptr_c].cnt_val;
+              cnot:
+                if tab_const[ptr_c].cnt_val=1 then
+                    tab_const[ptr_c].cnt_val:=0
+                  else
+                    tab_const[ptr_c].cnt_val:=1;
+            end;
+          t_binaire:
+          begin
+            case odat of
+              c2ptegal:tab_const[ptr_c-1]:=tab_const[ptr_c];
+              cplus:
+                if tab_const[ptr_c].typ=centier then
+                    tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c].cnt_val+
+                                                tab_const[ptr_c-1].cnt_val
+                  else
+                    begin
+                      tab_const[ptr_c-1].cnt_ptr^:=tab_const[ptr_c-1].cnt_ptr^+
+                                                   tab_const[ptr_c].cnt_ptr^;
+                      dispose(tab_const[ptr_c].cnt_ptr);
+                    end;
+              cmoins:tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c-1].cnt_val-
+                                                 tab_const[ptr_c].cnt_val;
+              cmul,cand:tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c-1].cnt_val*
+                                                    tab_const[ptr_c].cnt_val;
+              cdiv:
+              begin
+                if tab_const[ptr_c].cnt_val=0 then
+                    proc_err(-102)
+                  else
+                    tab_const[ptr_c-1].cnt_val:=tab_const[ptr_c-1].cnt_val div
+                                                tab_const[ptr_c].cnt_val;
+              end;
+              cor:
+                if (tab_const[ptr_c].cnt_val=1) or
+                   (tab_const[ptr_c-1].cnt_val=1) then
+                    tab_const[ptr_c-1].cnt_val:=1
+                  else
+                    tab_const[ptr_c-1].cnt_val:=0;
+              else
+                if tab_const[ptr_c].typ=centier then
+                    case odat of
+                      cegal:
+                        if tab_const[ptr_c-1].cnt_val=
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      cdiff:
+                        if tab_const[ptr_c-1].cnt_val<>
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      cinfeg:
+                        if tab_const[ptr_c-1].cnt_val<=
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      csupeg:
+                        if tab_const[ptr_c-1].cnt_val>=
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      cinf:
+                        if tab_const[ptr_c-1].cnt_val<
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                      csup:
+                        if tab_const[ptr_c-1].cnt_val>
+                           tab_const[ptr_c].cnt_val then
+                            tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                    end
+                  else
+                    begin
+                      s:=tab_const[ptr_c-1].cnt_ptr^;
+                      dispose(tab_const[ptr_c-1].cnt_ptr);
+                      tab_const[ptr_c-1].typ:=centier;
+                      case odat of
+                        cegal:
+                          if s=tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                          else
+                            tab_const[ptr_c-1].cnt_val:=0;
+                        cdiff:
+                          if s<>tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        cinfeg:
+                          if s<=tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        csupeg:
+                          if s>=tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        cinf:
+                          if s<tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                        csup:
+                          if s>tab_const[ptr_c].cnt_ptr^ then
+                              tab_const[ptr_c-1].cnt_val:=1
+                            else
+                              tab_const[ptr_c-1].cnt_val:=0;
+                      end;
+                      dispose(tab_const[ptr_c].cnt_ptr);
+                    end;
+            end;
+            dec(ptr_c);
+          end;
+        end;
+      end;
+      inc(c_inst);
+    end;
+  end;
+  inc(c_inst);
+  ptr_c:=sav_c;
+end;
+
+procedure mov_to(i:integer);
+var
+  i1:integer;
+begin
+  i:=eval_ofs(i);
+  case decl_ident[i].typ of
+    typ_int,typ_byte,typ_bool:
+    begin
+      decl_ident[i].val_ident:=tab_const[ptr_c+1].cnt_val;
+      inc(c_inst);
+    end;
+    typ_char:
+    begin
+      if tab_const[ptr_c+1].cnt_ptr^='' then
+          proc_err(-101)
+        else
+          begin
+            decl_ident[i].val_char:=tab_const[ptr_c+1].cnt_ptr^[1];
+            dispose(tab_const[ptr_c+1].cnt_ptr);
+          end;
+      inc(c_inst);
+    end;
+    typ_array:
+      begin
+        inc(ptr_c);
+        inc(c_inst);
+        eval_exp;
+        i1:=tab_const[ptr_c+1].cnt_val;
+        if (i1<decl_ident[i].fst) or
+           (i1>decl_ident[i].lst) then
+            proc_err(-104)
+          else
+            with decl_ident[i] do
+              case arr_typ of
+                typ_int,typ_byte,typ_bool:
+                  tab_array[arr_adr+i1-fst].val_ident:=
+                      tab_const[ptr_c].cnt_val;
+                typ_char:
+                begin
+                  if tab_const[ptr_c].cnt_ptr^='' then
+                      proc_err(-101)
+                    else
+                      tab_array[arr_adr+i1-fst].val_char:=
+                                tab_const[ptr_c].cnt_ptr^[1];
+                  dispose(tab_const[ptr_c].cnt_ptr);
+                end;
+              end;
+        dec(ptr_c);
+      end;
+  end;
+end;
+
+procedure exec_data(a,b,f1,l1:integer);
+begin
+  if ptr_f>0 then
+      with tab_ofs[ptr_f] do
+      begin
+        val_ofs:=c_ident+1-f1;
+        fst_var:=f1;
+        lst_var:=l1;
+      end;
+  while a<b do
+  begin
+    inc(c_ident);
+    case tab_exec[a].typ of
+      t_proc:
+      begin
+        decl_ident[c_ident]:=tab_exec[a].vdat;
+        a:=tab_exec[a].vdat.proc_fin;
+      end;
+      t_var:
+      begin
+        decl_ident[c_ident]:=tab_exec[a].vdat;
+        if decl_ident[c_ident].typ=typ_array then
+            with decl_ident[c_ident] do
+              if a_ident+lst-fst+1>max_a then
+                  proc_err(-95)
+                else
+                  begin
+                    arr_adr:=a_ident+1;
+                    a_ident:=a_ident+lst-fst+1;
+                  end;
+        inc(a);
+      end;
+    end;
+  end;
+end;
+
+procedure exec_proc;forward;
+
+procedure exec_inst;forward;
+
+procedure exec_while;
+var
+  sav_e,x:integer;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  eval_exp;
+  x:=tab_const[ptr_c+1].cnt_val;
+  while x=1 do
+  begin
+    while c_inst<tab_exec[sav_e].kdat.adr_ffaire do
+      exec_inst;
+    c_inst:=sav_e+1;
+    eval_exp;
+    x:=tab_const[ptr_c+1].cnt_val;
+  end;
+  c_inst:=tab_exec[sav_e].kdat.adr_ffaire;
+end;
+
+procedure exec_if;
+var
+  sav_e,x:integer;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  eval_exp;
+  x:=tab_const[ptr_c+1].cnt_val;
+  if x=1 then
+      begin
+        while c_inst<tab_exec[sav_e].kdat.adr_else do
+          exec_inst;
+        c_inst:=tab_exec[sav_e].kdat.adr_finsi;
+      end
+    else
+      begin
+        c_inst:=tab_exec[sav_e].kdat.adr_else;
+        while c_inst<tab_exec[sav_e].kdat.adr_finsi do
+          exec_inst;
+      end;
+end;
+
+procedure exec_write;
+var
+  sav_e:integer;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  while c_inst<tab_exec[sav_e].kdat.fin_opt do
+  begin
+    eval_exp;
+    case tab_const[ptr_c+1].typ of
+      centier:write(tab_const[ptr_c+1].cnt_val);
+      cchaine:
+      begin
+        write(tab_const[ptr_c+1].cnt_ptr^);
+        dispose(tab_const[ptr_c+1].cnt_ptr);
+      end;
+    end;
+  end;
+  writeln; {entorse a PASCAL}
+end;
+
+procedure exec_read;
+const
+  msg_inc='[saisie incompatible avec type de donn‚e (Try Again)]';
+var
+  sav_e,i,x,r:integer;
+  c:char;
+  t:all_typ;
+  s:string;
+begin
+  sav_e:=c_inst;
+  inc(c_inst);
+  while c_inst<tab_exec[sav_e].kdat.fin_opt do
+  begin
+    write('? ');
+    x:=tab_exec[c_inst].idat;
+    r:=eval_ofs(x);
+    if decl_ident[r].typ=typ_array then
+        t:=decl_ident[r].arr_typ
+      else
+        t:=decl_ident[r].typ;
+    case t of
+      typ_int:
+      begin
+        r:=1;
+        readln(s);
+        if s<>'' then
+            val(s,i,r);
+        while r>0 do
+        begin
+          writeln(msg_inc);
+          readln(s);
+          if s<>'' then
+              val(s,i,r);
+        end;
+        tab_const[ptr_c+1].cnt_val:=i;
+        mov_to(x);
+      end;
+      typ_char:
+      begin
+        readln(s);
+        while s='' do
+        begin
+          writeln(msg_inc);
+          readln(s);
+        end;
+        c:=s[1];
+        new(tab_const[ptr_c+1].cnt_ptr);
+        tab_const[ptr_c+1].cnt_ptr^:=c;
+        mov_to(x);
+      end;
+{      else show_inst(c_inst);   }
+    end;
+    inc(c_inst);
+  end;
+  {entorse a PASCAL}
+end;
+
+procedure exec_affect;
+var
+  sav_var,sav_e,sav_e1:integer;
+begin
+  sav_var:=tab_exec[c_inst].idat;
+  sav_e:=c_inst;
+  eval_exp;
+  sav_e1:=c_inst;
+  c_inst:=sav_e;
+  mov_to(sav_var);
+  c_inst:=sav_e1;
+end;
+
+procedure exec_inst;
+begin
+  case tab_exec[c_inst].typ of
+    t_call:exec_proc;
+    t_kword:
+      case tab_exec[c_inst].kdat.ktyp of
+        t_while:exec_while;
+        t_if:exec_if;
+        t_read:exec_read;
+        t_write:exec_write;
+      end;
+    t_ret:inc(c_inst);
+    t_ident:exec_affect;
+  end;
+end;
+
+procedure exec_proc;
+var
+  sav_a,sav_e,sav_i,x,y:integer;
+begin
+  inc(ptr_f);
+  if ptr_f>128 then
+      proc_err(-103);
+  sav_a:=a_ident;
+  sav_e:=c_inst;
+  sav_i:=c_ident;
+  c_inst:=tab_exec[sav_e].proc_adr;
+  y:=c_inst;
+  x:=tab_exec[y].vdat.proc_org;
+  with tab_exec[y].vdat do
+    exec_data(c_inst+1,x,fst_var,lst_var);
+  c_inst:=x;
+  x:=tab_exec[y].vdat.proc_fin;
+  while c_inst<x do
+    exec_inst;
+  a_ident:=sav_a;
+  c_inst:=sav_e;
+  c_ident:=sav_i;
+  inc(c_inst);
+  dec(ptr_f);
+end;
+
+procedure exec_prog;
+begin
+  ptr_f:=0;
+  a_ident:=0;
+  c_ident:=1;
+  c_inst:=1;
+  exec_data(2,tab_exec[1].prog_adr,0,0);
+  c_inst:=tab_exec[1].prog_adr;
+  while c_inst<=ptr_e do
+    exec_inst;
+end;
+

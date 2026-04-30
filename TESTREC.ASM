@@ -1,0 +1,622 @@
+.model small
+Pile Segment Para Public 'pile'
+.stack 8192
+Pile Ends
+Donnees Segment Para Public 'donnees'
+    C1   DW 1
+    C2   DW 10
+    C3   DB 25
+    DB "Test des appels r‚cursifs"
+    C4   DW 0
+    C5   DB 47
+    DB "Le meme resultat que Turbo pascal 5 (l'arbitre)"
+    ptr_f     DW ?
+    call_tab  DB 512 dup (?) ;; 128*4
+    top_var   DW ?
+    var_area  DB 32767 dup (?)
+    cr_lf     DB 2,0Dh,0Ah
+    read_pr   DB 2,"? "
+    err_msg0  DB "Erreur … l'execution : $"
+    err_div   DB "102 (Division par z‚ro)",13,10,"$"
+    err_stk   DB "103 (Pile satur‚e)",13,10,"$"
+    err_tab   DB "100 (Indice hors limite)",13,10,"$"
+    err_msg1  DB "[Execution is Interrupted]",13,10,"$"
+Donnees Ends
+Code Segment Para Public 'code'
+    assume cs:code,ds:donnees,ss:pile
+eval_ofs proc near
+    mov ax,ptr_f
+    shl ax,1
+    shl ax,1
+    add ax,offset call_tab
+cherche_ofs:
+    mov si,ax
+    cmp cx,word ptr [si]
+    jz trouve_ofs
+    sub ax,4
+    jmp cherche_ofs
+trouve_ofs:
+    add ax,2
+    mov si,ax
+    mov bx,word ptr [si]
+    add bx,dx
+    ret
+eval_ofs endp
+proc_head proc near
+    inc ptr_f
+    cmp ptr_f,128
+    jnz fph
+    mov dx,offset err_stk
+    call proc_err
+fph:
+    mov ax,ptr_f
+    shl ax,1
+    shl ax,1
+    add ax,offset call_tab
+    mov si,ax
+    mov word ptr [si],dx
+    inc si
+    inc si
+    mov ax,top_var
+    mov word ptr [si],ax
+    mov ax,si
+    ret
+proc_head endp
+prog_head proc near
+    mov ptr_f,0
+    mov ax,offset call_tab
+    mov si,ax
+    xor ax,ax
+    mov word ptr [si],ax
+    inc si
+    inc si
+    mov ax,offset var_area
+    mov top_var,ax
+    mov word ptr [si],ax
+    ret
+prog_head endp
+num2str proc near
+    mov ax,dx
+    xor cl,cl
+    mov bx,10
+    xor ch,ch
+    test ah,80h
+    jz dn2s
+    inc ch
+    xor ax,ax
+    sub ax,dx
+dn2s:
+    or ax,ax
+    jz fn2s
+    xor dx,dx
+    div bx
+    push dx
+    inc cl
+    jmp dn2s
+fn2s:
+    or cl,cl
+    jnz en2s
+    inc cl
+    xor dx,dx
+    push dx
+en2s:
+    add cl,ch
+    mov dx,top_var
+    mov si,dx
+    mov byte ptr [si],cl
+    inc si
+    sub cl,ch
+    or ch,ch
+    jz hn2s
+    mov byte ptr [si],"-"
+    inc si
+hn2s:
+    or cl,cl
+    jz gn2s
+    pop bx
+    add bl,30h
+    mov byte ptr [si],bl
+    inc si
+    dec cl
+    jmp hn2s
+gn2s:
+    mov bx,si
+    mov dx,top_var
+    mov top_var,bx
+    ret
+num2str endp
+str2num proc near
+    mov si,dx
+    mov cl,byte ptr [si]
+    inc si
+    xor ax,ax
+js2n:
+    or cl,cl
+    jz is2n
+    mov ch,byte ptr [si]
+    cmp ch," "
+    jnz ks2n
+    inc si
+    dec cl
+    jmp js2n
+ks2n:
+    or cl,cl
+    jz is2n
+    mov ch,byte ptr [si]
+    cmp ch,"+"
+    jnz hs2n
+    inc si
+    dec cl
+    jmp is2n
+hs2n:
+    cmp ch,"-"
+    jnz is2n
+    mov dl,1
+    push dx
+    inc si
+    dec cl
+    jmp es2n
+is2n:
+    push ax
+es2n:
+    or cl,cl
+    jz fs2n
+    mov ch,byte ptr [si]
+    cmp ch," "
+    jz  gs2n
+    cmp ch,30h
+    jl  fs2n
+    cmp ch,39h
+    jg  fs2n
+    sub ch,30h
+    mov bx,10
+    xor dx,dx
+    mul bx
+    xor dx,dx
+    mov dl,ch
+    add ax,dx
+    inc si
+gs2n:
+    dec cl
+    jmp es2n
+fs2n:
+    pop dx
+    or dl,dl
+    jz ls2n
+    mov dx,ax
+    xor ax,ax
+    sub ax,dx
+ls2n:
+    mov dx,ax
+    ret
+str2num endp
+wrt_str proc near
+    xor cx,cx
+    mov si,dx
+    mov cl,byte ptr [si]
+    inc dx
+    xor bx,bx
+    mov ah,40h
+    int 21h
+    ret
+wrt_str endp
+wrt_crlf proc near
+    mov dx,offset cr_lf
+    call wrt_str
+    ret
+wrt_crlf endp
+wrt_prompt proc near
+    mov dx,offset read_pr
+    call wrt_str
+    ret
+wrt_prompt endp
+read_str proc near
+    call wrt_prompt
+    mov dx,top_var
+    push dx
+    mov si,dx
+    mov byte ptr [si],255
+    mov ah,0Ah
+    int 21h
+    pop dx
+    inc dx
+    mov si,dx
+    mov al,byte ptr [si]
+    ret
+read_str endp
+proc_err proc near
+    push dx
+    call wrt_crlf
+    mov dx,offset err_msg0
+    mov ah,09h
+    int 21h
+    pop dx
+    mov ah,09h
+    int 21h
+    mov dx,offset err_msg1
+    mov ah,09h
+    int 21h
+    mov ax,4c01h
+    int 21h
+    ret
+proc_err endp
+str_conc proc near
+    mov dx,top_var
+    mov si,ax
+    mov cl,byte ptr [si]
+    add cl,byte ptr [bx]
+    push bx
+    mov bx,dx
+    mov byte ptr [bx],cl
+    mov cl,byte ptr [si]
+    inc dx
+    inc ax
+cbn0:
+    or cl,cl
+    jz ccn0
+    mov si,ax
+    mov bl,byte ptr [si]
+    mov si,dx
+    mov byte ptr [si],bl
+    inc dx
+    inc ax
+    dec cl
+    jmp cbn0
+ccn0:
+    pop ax
+    mov si,ax
+    mov cl,byte ptr [si]
+    inc ax
+cdn0:
+    or cl,cl
+    jz cen0
+    mov si,ax
+    mov bl,byte ptr [si]
+    mov si,dx
+    mov byte ptr [si],bl
+    inc dx
+    inc ax
+    dec cl
+    jmp cdn0
+cen0:
+    mov ax,top_var
+    mov top_var,dx
+    ret
+str_conc endp
+str_egal proc near
+    mov si,ax
+    mov cl,byte ptr [si]
+    mov ch,byte ptr [bx]
+    inc ax
+    inc bx
+egl1:
+    or cl,cl
+    jz egf1
+    or ch,ch
+    jz egf1
+    mov si,ax
+    mov dl,byte ptr [si]
+    cmp dl,byte ptr [bx]
+    jne egy1
+    inc ax
+    inc bx
+    dec cl
+    dec ch
+    jmp egl1
+egf1:
+    cmp cl,ch
+    jz egx1
+egy1:
+    xor ax,ax
+    jmp fgl1
+egx1:
+    mov ax,1
+fgl1:
+    ret
+str_egal endp
+str_diff proc near
+    mov si,ax
+    mov cl,byte ptr [si]
+    mov ch,byte ptr [bx]
+    inc ax
+    inc bx
+egl2:
+    or cl,cl
+    jz egf2
+    or ch,ch
+    jz egf2
+    mov si,ax
+    mov dl,byte ptr [si]
+    cmp dl,byte ptr [bx]
+    jne egy2
+    inc ax
+    inc bx
+    dec cl
+    dec ch
+    jmp egl2
+egf2:
+    cmp cl,ch
+    jz egx2
+egy2:
+    mov ax,1
+    jmp fgl2
+egx2:
+    xor ax,ax
+fgl2:
+    ret
+str_diff endp
+str_sup proc near
+    mov si,ax
+    mov cl,byte ptr [si]
+    mov ch,byte ptr [bx]
+    inc ax
+    inc bx
+egl3:
+    or cl,cl
+    jz egf3
+    or ch,ch
+    jz egf3
+    mov si,ax
+    mov dl,byte ptr [si]
+    cmp dl,byte ptr [bx]
+    jne egy3
+    inc ax
+    inc bx
+    dec cl
+    dec ch
+    jmp egl3
+egf3:
+    cmp cl,ch
+egy3:
+    jg egx3
+    xor ax,ax
+    jmp fgl3
+egx3:
+    mov ax,1
+fgl3:
+    ret
+str_sup endp
+str_inf proc near
+    mov si,ax
+    mov cl,byte ptr [si]
+    mov ch,byte ptr [bx]
+    inc ax
+    inc bx
+egl4:
+    or cl,cl
+    jz egf4
+    or ch,ch
+    jz egf4
+    mov si,ax
+    mov dl,byte ptr [si]
+    cmp dl,byte ptr [bx]
+    jne egy4
+    inc ax
+    inc bx
+    dec cl
+    dec ch
+    jmp egl4
+egf4:
+    cmp cl,ch
+egy4:
+    jl egx4
+    xor ax,ax
+    jmp fgl4
+egx4:
+    mov ax,1
+fgl4:
+    ret
+str_inf endp
+str_supeg proc near
+    mov si,ax
+    mov cl,byte ptr [si]
+    mov ch,byte ptr [bx]
+    inc ax
+    inc bx
+egl5:
+    or cl,cl
+    jz egf5
+    or ch,ch
+    jz egf5
+    mov si,ax
+    mov dl,byte ptr [si]
+    cmp dl,byte ptr [bx]
+    jne egy5
+    inc ax
+    inc bx
+    dec cl
+    dec ch
+    jmp egl5
+egf5:
+    cmp cl,ch
+egy5:
+    jge egx5
+    xor ax,ax
+    jmp fgl5
+egx5:
+    mov ax,1
+fgl5:
+    ret
+str_supeg endp
+str_infeg proc near
+    mov si,ax
+    mov cl,byte ptr [si]
+    mov ch,byte ptr [bx]
+    inc ax
+    inc bx
+egl6:
+    or cl,cl
+    jz egf6
+    or ch,ch
+    jz egf6
+    mov si,ax
+    mov dl,byte ptr [si]
+    cmp dl,byte ptr [bx]
+    jne egy6
+    inc ax
+    inc bx
+    dec cl
+    dec ch
+    jmp egl6
+egf6:
+    cmp cl,ch
+egy6:
+    jle egx6
+    xor ax,ax
+    jmp fgl6
+egx6:
+    mov ax,1
+fgl6:
+    ret
+str_infeg endp
+Pr3 PROC NEAR
+    mov dx,1
+    call proc_head
+    mov ax,top_var
+    push ax
+    add ax,2
+    mov top_var,ax
+    mov ax,top_var
+    push ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    mov ax,C1
+    push ax
+    pop bx
+    pop ax
+    add ax,bx
+    push ax
+    pop ax
+    pop bx
+    push ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    pop ax
+    mov word ptr [bx],ax
+    pop ax
+    mov top_var,ax
+    mov ax,top_var
+    push ax
+    mov cx,1
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    pop ax
+    pop bx
+    push ax
+    mov cx,1
+    mov dx,0
+    call eval_ofs
+    pop ax
+    mov word ptr [bx],ax
+    pop ax
+    mov top_var,ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    mov ax,C2
+    push ax
+    pop bx
+    pop ax
+    cmp ax,bx
+    jnl dif18
+    mov ax,1
+    jmp egl18
+dif18:
+    xor ax,ax
+egl18:
+    push ax
+    POP ax
+    OR ax,ax
+    JNZ th15
+    JMP El15
+th15:
+    call Pr3
+    JMP Fs15
+El15:
+Fs15:
+    mov ax,top_var
+    push ax
+    mov cx,1
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    pop dx
+    call num2str
+    call wrt_str
+    call wrt_crlf
+    pop ax
+    mov top_var,ax
+    pop ax
+    mov top_var,ax
+    dec ptr_f
+    ret
+Pr3 endp
+MAIN proc far
+    mov ax,donnees
+    mov ds,ax
+    call prog_head
+    mov ax,top_var
+    add ax,2
+    mov top_var,ax
+    mov ax,top_var
+    push ax
+    mov ax,offset C3
+    push ax
+    pop dx
+    call wrt_str
+    call wrt_crlf
+    pop ax
+    mov top_var,ax
+    mov ax,top_var
+    push ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    mov ax,word ptr [bx]
+    push ax
+    mov ax,C4
+    push ax
+    pop ax
+    pop bx
+    push ax
+    mov cx,0
+    mov dx,0
+    call eval_ofs
+    pop ax
+    mov word ptr [bx],ax
+    pop ax
+    mov top_var,ax
+    call Pr3
+    mov ax,top_var
+    push ax
+    mov ax,offset C5
+    push ax
+    pop dx
+    call wrt_str
+    call wrt_crlf
+    pop ax
+    mov top_var,ax
+    mov ax,4c00h
+    int 21h
+MAIN endp
+code ends
+     end MAIN

@@ -1,0 +1,376 @@
+Le fichier PRO2ASM.PAS contient la partie:
+
+            Analyse lexicale,
+            Analyse syntaxique,
+            Analyse s‚mantique et
+            G‚n‚ration du pseudocode.
+
+            En plus des differentes declarations de types, et, de variables
+           globales.
+
+Il utilise les declaration suivantes:
+
+type
+----  
+  unite_synt=(cprog,cident,cvar,cptvir,c2pt,cvir,carray,ccrouv,cof,cinteger,
+              cchar,cbool,cbyt,cptpt,cproc,cbegin,cend,c2ptegal,ccroferm,
+              cplus,cmoins,cor,cnot,centier,cchaine,ccote,cegal,cdiff,
+              cinfeg,csupeg,cinf,csup,cread,cparouv,cparfer,cwrite,cif,
+              cthen,celse,cwhile,cdo,cmul,cdiv,cand,ceof,cpoint);
+  
+  unite_synt_set=set of unite_synt;
+  
+Les elements de l'arbre syntaxique:  
+-----------------------------------
+  tftree=record
+    nniv:byte;
+    nlib:string[20];
+  end;
+  
+Pour l'analyse s‚mantique:  
+--------------------------
+  all_niv=(prog_niv,proc_niv,decl_niv,exec_niv);
+  all_typ=(typ_byte,typ_int,typ_char,typ_bool,typ_array,typ_proc,typ_prog,
+           typ_x);
+  
+Pour la generation du code assembleur:  
+--------------------------------------
+  asm_info=record
+     pniv,vofs:integer;
+  end;
+
+Element de la table de symbole:
+-------------------------------
+  info_ident=record   {utilisation avec TAB_IDENT}
+    typ:all_typ;
+    ainf:asm_info;
+    case all_typ of
+      typ_array:(fst,lst:integer; {limites inf,sup de ARRAY}
+                 arr_typ:all_typ;arr_adr:integer);
+      typ_proc:(proc_adr,proc_org,proc_fin,fst_var,lst_var,siz_var:integer);
+               {pointe dans TAB_EXEC (d‚clar‚ plus bas)}
+    {et … l'‚x‚cution ...}
+      typ_byte,typ_bool,typ_int:(val_ident:integer);
+      typ_char:(val_char:char);
+  end;
+  info_array=record
+     case all_typ of
+       typ_byte,typ_bool,typ_int:(val_ident:integer);
+       typ_char:(val_char:char);
+  end;
+
+Table de constante:
+-------------------
+  rec_const=record
+    typ:unite_synt;
+    case unite_synt of
+      centier:(cnt_val:integer);
+      cchaine:(cnt_ptr:^string);
+  end;
+
+Declarations n‚c‚ssaires pour l'‚xecution:
+------------------------------------------
+  typ_exec=(t_org,t_oper,t_var,t_ident,t_cnt,t_fin,t_proc,t_kword,
+            t_call,t_ret);
+  typ_oper=(t_unaire,t_binaire); {pour diff‚rencier signe de l'addition}
+  typ_kword=(t_if,t_while,t_read,t_write);
+  info_exec=record
+    ktyp:typ_kword;
+    case typ_kword of
+      t_if:(adr_else,adr_finsi:integer);
+      t_while:(adr_ffaire:integer);
+      t_read,t_write:(fin_opt:integer);
+  end;
+  rec_exec=record
+    typ:typ_exec;
+    case typ_exec of
+      t_org:(prog_adr:integer);
+      t_oper:(odat:unite_synt;otdat:typ_oper;ovdat:all_typ);
+      t_var,t_proc:(vdat:info_ident);
+      t_ident:(idat:integer;ddat:info_ident);
+      t_cnt:(cdat:integer);
+      t_kword:(kdat:info_exec);
+      t_call:(proc_adr:integer); {adresse procedure}
+     {t_ret : rien (indique fin procedure)}
+     {t_fin : rien (indique fin d'une expression)}
+  end;
+  rec_ofs=record
+    fst_var,lst_var,val_ofs:integer;
+  end;
+
+const
+-----
+  max_e=1000; {espace des variables simples}
+  max_a=1000; {espace des tableaux}
+  debug_synt:array[unite_synt] of string[12]=(
+              'prog','ident','var','ptvir','2pt','vir','array','crouv',
+              'of','integer','char','bool','byt','ptpt','proc','begin',
+              'end','2ptegal','croferm','plus','moins','or','not','entier',
+              'chaine','cote','egal','diff','infeg','supeg','inf','sup',
+              'read','parouv','parfer','write','if','then','else','while',
+              'do','mul','div','and','eof','point');
+  lib_mc:array[1..22] of string[10]=(
+         'program','var','array','of','integer','char','boolean','byte',
+         'procedure','begin','end','or','not','read','write','if','then',
+         'else','while','do','div','and');
+  typ_mc:array[1..22] of unite_synt=(
+         cprog,cvar,carray,cof,cinteger,cchar,cbool,cbyt,cproc,cbegin,cend,
+         cor,cnot,cread,cwrite,cif,cthen,celse,cwhile,cdo,cdiv,cand);
+  xinst_wait='INSTRUCTION ATTENDUE ';
+  xexp_wait='EXPRESSION ATTENDUE ';
+  xvar_wait='VARIABLE ATTENDUE ';
+  xarg_wait='ARGUMENT ATTENDU ';
+  xmc_wait='MOT CLE ';
+  xent_wait='ENTIER ATTENDU ';
+  xsem_err='SEMANTIQUE : ';
+
+var
+---
+  check_ok:boolean;
+  check_e:boolean; {TRUE:derivation vide}
+  count_err,prev_us_pos,prev_us_line,i_line:integer;
+  nvar:string[10];
+  nnum:integer;
+  us:unite_synt;
+  carc:char;
+  nfile:string[13];
+  vfile:text;
+  lfile,prev_lfile:string;
+  cfile:integer;
+  bflow:boolean;
+  const_str:string;
+  i_ident:integer;
+  tab_ident:array[1..500] of string[8];
+  j_ident:integer;
+  vunite:string[2];
+  vdir:string;
+  ftree:file of tftree;
+  nftree:integer;
+  cniv:byte;
+  jtree:byte;
+  list_tree:text;
+  lecran:boolean;
+  tab_tree:array[1..23] of boolean;
+  what_bloc:all_niv;
+  bloc_niv:integer;  {niveau d'emboitement...1 ->programme,global}
+  decl_ident:array[1..500] of info_ident;
+  first_decl:array[1..16] of integer; {1ere Var d'un bloc dans table ident}
+                                      {profondeur max=16}
+                                      {...pour eviter la r‚cursivit‚}
+                                      {bien sur c'est : first_decl[bloc_niv]}
+  fill_typ:integer; {sert pour renseigner la table des ident}
+                    {initialis‚e dans DECLVAR et utilis‚e par}
+                    {INDEX et TYPDEF}
+                    {pointe le 1er ident concern‚ dans DECL_IDENT}
+  stack_type:array[1..160] of all_typ; {type courant}
+  stack_oper:array[1..80] of unite_synt;
+  tab_const:array[1..100] of rec_const;
+  ptr_i,ptr_o,ptr_c:integer;  {Pointeurs sur ces tables}
+  tab_exec:array[1..max_e] of rec_exec;
+  ptr_e:integer;
+  typ_oper_cour:typ_oper;
+  tab_array:array[1..max_a] of info_array;
+  a_ident:integer;
+  c_inst,c_ident:integer;
+  sav_us:unite_synt;
+  tab_ofs:array[1..128] of rec_ofs;
+  ptr_f:integer;
+  dat_size:integer;
+  ofs_var:integer;
+  asm_count:integer;
+
+procedure proc_err(cod_err:integer);
+   Cette procedure permet de sortir le message associ‚ … COD_ERR.
+
+procedure fatal_err;
+   Cette procedure arrete le programme proprement (ferme les fichiers
+  ouverts) et sort le message ad‚quat.
+
+procedure inc_ptr_e;
+   Utilis‚e pour incr‚menter le compteur d'instruction en pseudocode,
+  sort un message d'erreur si on d‚passe la taille allou‚e.
+
+procedure lect;
+   Fournit le prochain caractere CARC du fichier … analyser.
+
+procedure concar;
+   Permet le regroupement d'un identificateur.
+
+procedure concent;
+   Permet le calcul de la valeur d'un entier.
+
+Les 4 procedures qui suivent permettent l'analyse s‚mantique:
+-------------------------------------------------------------
+procedure search_proc;
+   Activ‚e quand on attend un nom de procedure <declproc>, v‚rifie
+  l'unicit‚ de l'identificateur fournit et l'ajoute ou sort un
+  message d'erreur.
+
+procedure search_prog;
+   Attend le nom du programme.
+
+procedure search_decl;
+   Activ‚e en phase declaration <blocd> (agit comme SEARCH_PROC).
+
+procedure search_exec;
+   Activ‚e quand on est en <bloce> (doit trouver l'dentificateur dans la
+  table, le contraire de SEARCH_DECL).
+-------------------------------------------------------------
+
+procedure searchmc;
+
+procedure carchaine;
+   Permet le regroupement des chaines de caracteres.
+
+procedure automate;
+
+Les 6 procedures qui suivent permettent le codage et l'analyse s‚mantique
+-------------------------------------------------------------------------
+      des expressions de diff‚rents types:
+      ------------------------------------
+procedure add_ident;
+   Permet d'empiler le type de l'identificateur dans la pile des types,
+  et de g‚n‚rer le pseudocode correspondant.
+
+procedure empil_oper;
+   Permet d'empiler l'op‚rateur dans la pile des op‚rateurs.
+
+procedure add_oper;
+   Permet de g‚n‚rer le code correspondant … l'operateur au sommet de la pile,
+  v‚rifie la coherence entre l'op‚rateur et se(s) op‚randes,
+  puis d‚pile cette derniere ainsi que la pile de types.
+
+procedure depil_oper;
+   Vide la pile des op‚rateurs plus prioritaire que l'op‚rateur fournis.
+
+procedure fin_exp;
+   Pose une marque de fin d'expression.
+
+procedure depil_io;
+   vide les 2 piles (en g‚n‚rant du code), v‚rifie si le type de l'expression
+  obtenue peut etre accept‚ dans des IO.
+-------------------------------------------------------------------------
+
+procedure lexico;
+
+procedure avance(usc:unite_synt_set);
+
+procedure fwrite(s:string);
+   Ecrit dans le fichier 'ARBRE.DER' qui servira … construire l'arbre
+  syntaxique.
+
+function fstr(x:integer):string;
+
+procedure tree_lexico;
+   Appelle FWRITE puis LEXICO.
+
+Les procedures qui suivent impl‚mentent la grammaire, les procedures TYPDEF et
+------------------------------------------------------------------------------
+        et INDEX servent aussi … renseigner la table des symboles avec le
+        -----------------------------------------------------------------
+        type des variables:
+        -------------------
+procedure next5;
+
+procedure instb;
+
+procedure whileinst;
+
+procedure next4;
+
+procedure ifinst;
+
+procedure inststruc;
+
+procedure suite6;
+
+procedure ecriture;
+
+procedure suite7;
+
+procedure lecture;
+
+procedure oprel;
+
+procedure cte;
+
+procedure facteur;
+
+procedure opmult;
+
+procedure suite5;
+
+procedure terme;
+
+procedure opad;
+
+procedure signe;
+
+procedure suite4;
+
+procedure expsimple;
+
+procedure next3;
+
+procedure expression;
+
+procedure next2;
+
+procedure variable;
+
+procedure next1;
+
+procedure instsimple;
+
+procedure inst;
+
+procedure suite1;
+
+procedure bloce;
+
+procedure declproc;
+
+procedure index;
+
+procedure typdef;
+
+procedure typtab;
+
+procedure tipe;
+
+procedure suite3;
+
+procedure declvar;
+
+procedure suite2;
+
+procedure next20;
+
+procedure suite11;
+
+procedure dvar;
+
+procedure blocd;
+
+procedure entprog;
+
+procedure axiome;
+
+procedure init_analyse;
+   Initialise les differentes variables puis appelle AXIOME.
+
+Les procedures qui suivent impl‚mentent la phase conversationnelle:
+-------------------------------------------------------------------
+procedure askfile;
+
+  procedure get_unite;
+
+  procedure get_dir;
+
+  procedure get_file;
+
+    procedure get_choix;
+
+  procedure get_param;
+
+
